@@ -17,9 +17,11 @@ canvas{display:block}
 </style></head><body>
 <div id="hud"><div id="info"></div><div id="nav"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div><button id="boom">DETONAR</button></div>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 10 tanques enemigos con 15 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><button id="go">DESPEGAR</button></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 10 tanques enemigos con 15 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
-import * as T from './three.module.min.js';
+import * as T from 'three';
+import {GLTFLoader} from './loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id), R=(a,b)=>a+Math.random()*(b-a);
 const ren=new T.WebGLRenderer({antialias:true});
 ren.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(ren.domElement);
@@ -77,16 +79,24 @@ const flash=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({col
 const humoM=new T.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.35,depthWrite:false});
 const bolas=humos.slice(0,40).flatMap(([x,z])=>[...Array(6)].map((_,k)=>{const m=new T.Mesh(new T.IcosahedronGeometry(2.5),humoM);m.userData={x,z,t:k/6};scene.add(m);return m}));
 
-// Tanques
+// Tanques (modelos 3D)
+async function cargar(dir,giro){
+  const m=(await new GLTFLoader().loadAsync(dir+'/scene.gltf')).scene;
+  m.traverse(o=>{if(o.isMesh){o.material.metalness=0;o.material.roughness=.9}});
+  m.rotation.y=giro;let b=new T.Box3().setFromObject(m);m.scale.setScalar(8/(b.max.z-b.min.z));
+  b=new T.Box3().setFromObject(m);const c=b.getCenter(new T.Vector3());m.position.set(-c.x,-b.min.y,-c.z);
+  return m;
+}
+const [mAliado,mEnemigo]=await Promise.all([cargar('aliado',-Math.PI/2),cargar('enemigo',Math.PI/2)]);
+let amigo=false;
 let tanques=[];
 function crearTanques(){
   tanques.forEach(t=>scene.remove(t));
-  tanques=[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210]].map(([x,z])=>{
-    const g=new T.Group();g.position.set(x,0,z);scene.add(g);
-    box(4,1.4,6.5,0x4d5a32,0,1.2,0,g);box(1,1,7,0x1c1c1c,-2.2,.5,0,g);box(1,1,7,0x1c1c1c,2.2,.5,0,g);
-    box(2.8,1.1,3,0x5c6b3a,0,2.4,0,g);box(.4,.4,4.5,0x2e351f,0,2.5,3.5,g);
-    const faro=new T.Mesh(cubo,new T.MeshBasicMaterial({color:0xff2020,transparent:true,opacity:.3,depthWrite:false}));faro.scale.set(.5,22,.5);faro.position.y=15;g.add(faro);
-    g.userData={faro,z,f:R(0,6),vivo:true};return g});
+  const lugar=(ami)=>([x,z])=>{
+    const g=new T.Group();g.position.set(x,0,z);scene.add(g);g.add((ami?mAliado:mEnemigo).clone());
+    const faro=new T.Mesh(cubo,new T.MeshBasicMaterial({color:ami?0x2080ff:0xff2020,transparent:true,opacity:.3,depthWrite:false}));faro.scale.set(.5,22,.5);faro.position.y=15;g.add(faro);
+    g.userData={faro,z,ami,f:R(0,6),vivo:true};return g};
+  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210]].map(lugar(false)),...[[-90,90],[-30,75],[60,100],[150,80],[-180,105],[210,90]].map(lugar(true))];
 }
 
 // Sonido
@@ -105,16 +115,16 @@ onkeydown=e=>{teclas[e.code]=1;if(e.code=='Space')detonar()};onkeyup=e=>teclas[e
 
 // Juego
 const pos=new T.Vector3(),vel=new T.Vector3();
-const q=new T.Quaternion(),qa=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),arriba=new T.Vector3();let acro=false,pit=0,rol=0;
+const q=new T.Quaternion(),qa=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),arriba=new T.Vector3();let acro=false,pit=0,rol=0,pic=0;
 let yaw,bat,drones,estado='menu',espera=0,chispas=[];
-function nuevoDron(){pos.set(15,8,135);vel.set(0,0,0);yaw=0;bat=150;q.identity();pit=rol=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
-function empezar(){audio();drones=15;crearTanques();nuevoDron();$('menu').style.display='none'}
+function nuevoDron(){pos.set(15,8,135);vel.set(0,0,0);yaw=0;bat=150;q.identity();pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
+function empezar(){amigo=false;audio();drones=15;crearTanques();nuevoDron();$('menu').style.display='none'}
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
   estado='boom';espera=1.8;drones--;vol.gain.value=0;estallido();navigator.vibrate?.(300);
   for(const t of tanques)if(t.userData.vivo&&Math.hypot(pos.x-t.position.x,pos.y-1.5,pos.z-t.position.z)<7){
-    t.userData.vivo=false;t.remove(t.userData.faro);t.children.forEach(m=>m.material=mat(0x151210));humos.push([t.position.x,t.position.z]);
+    t.userData.vivo=false;t.remove(t.userData.faro);t.traverse(o=>{if(o.isMesh)o.material=mat(0x151210)});if(t.userData.ami)amigo=true;humos.push([t.position.x,t.position.z]);
   }
   for(let i=0;i<50;i++){const m=box(.5,.5,.5,0,pos.x,pos.y,pos.z);m.material=new T.MeshBasicMaterial({color:i%3?0xff8a18:0xffe060});m.userData=new T.Vector3(R(-12,12),R(-4,15),R(-12,12));chispas.push(m)}
   // La cámara se aleja para ver el impacto
@@ -138,7 +148,7 @@ ren.setAnimationLoop(ahora=>{
       const r=1-Math.exp(-6*dt);yaw-=giro*1.9*dt;pit+=(-adel*.45-pit)*r;rol+=(-lado*.4-rol)*r;
       q.setFromEuler(eu.set(pit,yaw,rol));
       const sn=Math.sin(yaw),cs=Math.cos(yaw),av=-pit/.45*24,la=-rol/.4*16;
-      vel.lerp(arriba.set(-sn*av+cs*la,sube*11,-cs*av-sn*la),1-Math.exp(-3*dt));
+      vel.lerp(arriba.set(-sn*av+cs*la,sube<0?sube*32:sube*11,-cs*av-sn*la),1-Math.exp(-3*dt));
     }
     if(acro){
       arriba.set(0,1,0).applyQuaternion(q);
@@ -146,15 +156,16 @@ ren.setAnimationLoop(ahora=>{
       vel.multiplyScalar(Math.max(0,1-(.25+.012*vel.length())*dt));
     }
     pos.addScaledVector(vel,dt);pos.y=Math.min(pos.y,80);
-    if(acro)cam.quaternion.copy(q).multiply(qa.setFromEuler(eu.set(.2,0,0)));else cam.quaternion.setFromEuler(eu.set(pit*.3-.08,yaw,rol*.2));
+    if(acro)cam.quaternion.copy(q).multiply(qa.setFromEuler(eu.set(.2,0,0)));else cam.quaternion.setFromEuler(eu.set(pit*.3-.08+(pic+=((sube<0?sube:0)-pic)*(1-Math.exp(-6*dt)))*.8,yaw,rol*.2));
     bat-=dt;
     osc.frequency.value=110+vel.length()*7+Math.abs(sube)*40;vol.gain.value=.05;
     const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>370||Math.abs(pos.z)>370
       ||muros.some(m=>Math.abs(pos.x-m.x)<m.w&&Math.abs(pos.z-m.z)<m.w&&pos.y<m.h)
-      ||tanques.some(t=>Math.abs(pos.x-t.position.x)<2.8&&Math.abs(pos.z-t.position.z)<3.6&&pos.y<3.4);
+      ||tanques.some(t=>Math.abs(pos.x-t.position.x)<2.5&&Math.abs(pos.z-t.position.z)<4&&pos.y<3.4);
     if(choque)detonar();
   }else if(estado=='boom'&&(espera-=dt)<0){
-    if(!tanques.some(t=>t.userData.vivo))fin(`¡Victoria! Te sobraron ${drones} drones.`);
+    if(amigo)fin('Fuego amigo: destruiste un tanque aliado. Misión fallida.');
+    else if(!tanques.some(t=>t.userData.vivo&&!t.userData.ami))fin(`¡Victoria! Te sobraron ${drones} drones.`);
     else if(!drones)fin('Sin drones. Misión fallida.');
     else nuevoDron();
   }
@@ -164,7 +175,7 @@ ren.setAnimationLoop(ahora=>{
   for(const b of bolas){const u=b.userData,f=(u.t+seg*.08)%1;b.position.set(u.x+f*8,f*30,u.z);b.scale.setScalar(.5+f*2)}
   chispas=chispas.filter(m=>{m.userData.y-=20*dt;m.position.addScaledVector(m.userData,dt);m.scale.multiplyScalar(.96);if(m.scale.x>.05)return true;scene.remove(m);m.material.dispose()});
   if(estado!='menu'){
-    const vivos=tanques.filter(t=>t.userData.vivo);
+    const vivos=tanques.filter(t=>t.userData.vivo&&!t.userData.ami);
     $('info').textContent=`DRONES ${drones}\nVEL ${vel.length()*3.6|0} km/h\nACEL ${(ejes.l[1]+1)*50|0}%\nBATERÍA ${Math.max(0,bat|0)}s\nALTURA ${pos.y|0} m\nTANQUES ${vivos.length}`;
     const cerca=vivos.sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
     if(cerca){const dx=cerca.position.x-pos.x,dz=cerca.position.z-pos.z;
@@ -175,7 +186,7 @@ ren.setAnimationLoop(ahora=>{
   if((tf-=dt)<-.6){tf=R(.3,.8);flash.position.set(R(-150,150),R(1,12),R(-160,-40))}
   flash.visible=tf>0;flash.scale.setScalar(2+(1-tf)*5);flash.material.opacity=Math.max(0,tf);
   const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);g.save();g.translate(60,60);g.rotate(yaw);
-  for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle='#f33';g.fillRect(x-4,y-4,8,8)}
+  for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-4,y-4,8,8)}
   g.fillStyle='#fc3';g.fillRect(-60,(45-pos.z)*.2,120,2);g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
   ren.render(scene,cam);
 });
