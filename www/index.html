@@ -17,6 +17,7 @@ canvas{display:block}
 </style></head><body>
 <div id="hud"><div id="info"></div><div id="nav"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div><button id="boom">DETONAR</button></div>
+<canvas id="ruido" width="276" height="184" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
 <div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 14 tanques enemigos con 20 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
@@ -236,6 +237,20 @@ function arder(t,dt,seg){
   if(u.coccion>0&&(u.coccion-=dt)<=0){particulas(arriba3,45,13);const d=arriba3.distanceTo(pos);if(d<200)estallido(.8*(1-d/200))}
 }
 
+// Señal perdida
+const rx=$('ruido').getContext('2d'),img=rx.createImageData(276,184);let aviso='';
+function estatica(){
+  const d=img.data;
+  for(let y=0;y<184;y++){const banda=R(-35,35);let n=0,v=0,t=0;
+    for(let x=0;x<276;x++){if(n--<=0){n=R(1,9)|0;v=R(10,230)+banda;t=R(-14,14)}
+      const i=(y*276+x)*4,g=v+R(-30,30);d[i]=g+t;d[i+1]=g;d[i+2]=g-t;d[i+3]=255}}
+  rx.putImageData(img,0,0);
+  rx.textAlign='center';rx.fillStyle='#000a';rx.fillRect(58,72,160,aviso?40:24);
+  rx.fillStyle='#fff';rx.font='bold 14px monospace';rx.fillText('SIN SEÑAL',138,89);
+  if(aviso){rx.fillStyle='#fc3';rx.font='bold 10px monospace';rx.fillText(aviso,138,106)}
+}
+function siseo(){const n=ac.sampleRate*1.8|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(Math.random()<.02?1:.35);const f=ac.createBufferSource(),g=ac.createGain();f.buffer=b;g.gain.value=.25;f.connect(g).connect(ac.destination);f.start()}
+
 // Controles
 const ejes={l:[0,0],r:[0,0]},teclas={};
 for(const id of ['l','r']){const el=$(id),k=el.firstChild;let pid=null,ox=0,oy=0,base=0;
@@ -255,9 +270,9 @@ function empezar(){obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audi
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
-  estado='boom';espera=1.8;drones--;vol.gain.value=0;estallido();navigator.vibrate?.(300);
+  estado='boom';espera=2;aviso='';siseo();drones--;vol.gain.value=0;estallido();navigator.vibrate?.(300);
   for(const t of tanques)if(t.userData.vivo&&Math.hypot(pos.x-t.position.x,pos.y-1.5,pos.z-t.position.z)<7){
-    t.userData.vivo=false;quemar(t);if(t.userData.ami)amigo=true;humos.push([t.position.x,t.position.z]);
+    t.userData.vivo=false;quemar(t);if(t.userData.ami)amigo=true;aviso=t.userData.ami?'ALIADO ALCANZADO':'IMPACTO CONFIRMADO';humos.push([t.position.x,t.position.z]);
   }
   particulas(pos,50,12);
   // La cámara se aleja para ver el impacto
@@ -321,6 +336,7 @@ ren.setAnimationLoop(ahora=>{
   const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);g.save();g.translate(60,60);g.rotate(yaw);
   for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-4,y-4,8,8)}
   g.fillStyle='#fc3';g.fillRect(-60,(45-pos.z)*.2,120,2);g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
+  $('ruido').style.display=estado=='boom'?'block':'none';if(estado=='boom')estatica();
   ren.render(scene,cam);
 });
 </script></body></html>
