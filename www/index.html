@@ -160,7 +160,7 @@ function crearTanques(){
     const g=new T.Group();g.position.set(x,0,z);scene.add(g);g.add((ami?mAliado:mEnemigo).clone());
     const faro=new T.Mesh(cubo,new T.MeshBasicMaterial({color:ami?0x2080ff:0xff2020,transparent:true,opacity:.3,depthWrite:false}));faro.scale.set(.5,22,.5);faro.position.y=15;g.add(faro);
     g.userData={faro,z,ami,f:R(0,6),vivo:true};return g};
-  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210],[330,-150],[-360,-240],[150,-390],[-210,-360]].map(lugar(false)),...[[-90,90],[-30,75],[60,100],[150,80],[-180,105],[210,90]].map(lugar(true))];
+  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210],[330,-150],[-360,-240],[150,-390],[-210,-360]].map(lugar(false)),...[[-60,90],[60,100],[-150,105],[120,80],[0,75],[-240,90]].map(lugar(true))];
 }
 
 // Sonido
@@ -174,11 +174,27 @@ function particulas(p,n,f,c,g=20,tam=.5){for(let i=0;i<n;i++){const m=new T.Mesh
 const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h);
 const gCuerpo=new T.CylinderGeometry(.18,.18,1.1,10).rotateX(Math.PI/2),gPunta=new T.ConeGeometry(.18,.5,10).rotateX(Math.PI/2).translate(0,0,.8),gFuego=new T.SphereGeometry(.2,8,6).translate(0,0,-.65);
 let obuses=[];const marcas=[];
-function disparar(t){
-  const a=t.rotation.y+R(-.22,.22),dir=new T.Vector3(Math.sin(a),0,Math.cos(a));
-  const m=new T.Group();m.add(new T.Mesh(gCuerpo,mat(0xb08d3c)),new T.Mesh(gPunta,mat(0x3a3a3a)),new T.Mesh(gFuego,basico(0xffb030)));
+function veA(t,o){
+  const d=o.position.z-t.position.z;
+  if(Math.abs(o.position.x-t.position.x)>6||Math.abs(d)>300)return false;
+  const p=new T.Vector3();
+  for(let z=5;z<Math.abs(d)-5;z+=3)if(solido(p.set(t.position.x,2.5,t.position.z+Math.sign(d)*z)))return false;
+  return true;
+}
+function combate(t,dt){
+  const u=t.userData,o=tanques.find(o=>o.userData.vivo&&o.userData.ami!==u.ami&&veA(t,o));
+  if(!o){u.tiro=R(2,4);return}
+  t.rotation.y=o.position.z>t.position.z?0:Math.PI;
+  if((u.tiro=(u.tiro??R(2,6))-dt)<0){u.tiro=R(5,10);disparar(t,o)}
+}
+function disparar(t,o){
+  const acierto=Math.random()<.18;
+  const meta=o.position.clone().setY(2);if(!acierto)meta.x+=(Math.random()<.5?-1:1)*R(4,7);
+  const dir=meta.clone().sub(t.position).setY(0).normalize(),m=new T.Group();
+  m.add(new T.Mesh(gCuerpo,mat(0xb08d3c)),new T.Mesh(gPunta,mat(0x3a3a3a)),new T.Mesh(gFuego,basico(0xffb030)));
   m.position.copy(t.position).addScaledVector(dir,4.5).setY(2.5);scene.add(m);
-  m.userData={v:dir.multiplyScalar(60).setY(R(1,6)),humo:0};obuses.push(m);
+  const tv=Math.hypot(meta.x-m.position.x,meta.z-m.position.z)/80;
+  m.userData={v:dir.multiplyScalar(80).setY((meta.y-2.5)/tv+4.5*tv),humo:0,acierto,ami:t.userData.ami};obuses.push(m);
   particulas(m.position,10,4,0xffc040,0,.6);
   const d=m.position.distanceTo(pos);if(d<150)estallido(.5*(1-d/150));
 }
@@ -190,7 +206,8 @@ function impacto(p,pared){
 function moverObuses(dt){
   obuses=obuses.filter(m=>{const u=m.userData;u.v.y-=9*dt;
     for(let i=0;i<4;i++){m.position.addScaledVector(u.v,dt/4);
-      const pared=solido(m.position),blindado=tanques.some(t=>m.position.y<3.2&&Math.abs(m.position.x-t.position.x)<2.5&&Math.abs(m.position.z-t.position.z)<4);
+      const pared=solido(m.position),blindado=tanques.find(t=>m.position.y<3.2&&Math.abs(m.position.x-t.position.x)<2.5&&Math.abs(m.position.z-t.position.z)<4);
+      if(blindado&&u.acierto&&blindado.userData.vivo&&blindado.userData.ami!==u.ami){blindado.userData.vivo=false;quemar(blindado)}
       if(pared||blindado||m.position.y<0){impacto(m.position,pared);scene.remove(m);return false}}
     m.lookAt(m.position.clone().add(u.v));
     if((u.humo-=dt)<0){u.humo=.05;particulas(m.position,1,.5,0x8a8580,-2,.35)}
@@ -232,8 +249,9 @@ onkeydown=e=>{teclas[e.code]=1;if(e.code=='Space')detonar()};onkeyup=e=>teclas[e
 const pos=new T.Vector3(),vel=new T.Vector3();
 const q=new T.Quaternion(),qa=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),arriba=new T.Vector3();let acro=false,pit=0,rol=0,pic=0;
 let yaw,bat,drones,estado='menu',espera=0,chispas=[];
-function nuevoDron(){pos.set(15,8,135);vel.set(0,0,0);yaw=0;bat=200;q.identity();pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
-function empezar(){amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
+function nuevoDron(){do{pos.set(Math.round(R(-8,8))*30,25,R(60,280))}while(solido(pos,3));vel.set(0,0,0);yaw=0;bat=200;const e=tanques.filter(t=>t.userData.vivo&&!t.userData.ami).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
+  if(e)yaw=Math.atan2(pos.x-e.position.x,pos.z-e.position.z);q.setFromEuler(eu.set(0,yaw,0));pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
+function empezar(){obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
@@ -286,9 +304,9 @@ ren.setAnimationLoop(ahora=>{
   }
   cam.position.copy(pos);
   const seg=ahora/1000;
-  for(const t of tanques)if(t.userData.vivo){const u=t.userData,a=seg*.25+u.f;t.position.z=u.z+Math.sin(a)*14;if(estado!='menu'&&(u.tiro=(u.tiro??R(1,6))-dt)<0){u.tiro=R(3,7);disparar(t)}t.rotation.y=Math.cos(a)<0?Math.PI:0}
+  for(const t of tanques)if(t.userData.vivo){const u=t.userData,a=seg*.25+u.f;t.position.z=u.z+Math.sin(a)*14;t.rotation.y=Math.cos(a)<0?Math.PI:0;if(estado!='menu')combate(t,dt)}
   for(const b of bolas){const u=b.userData,f=(u.t+seg*.08)%1;b.position.set(u.x+f*8,f*30,u.z);b.scale.setScalar(.5+f*2)}
-  moverObuses(dt);for(const t of tanques)if(!t.userData.vivo)arder(t,dt,seg);
+  moverObuses(dt);if(estado=='vuelo'&&!tanques.some(t=>t.userData.vivo&&!t.userData.ami))fin(`¡Victoria! Te sobraron ${drones} drones.`);for(const t of tanques)if(!t.userData.vivo)arder(t,dt,seg);
   chispas=chispas.filter(m=>{m.userData.y-=m.userData.g*dt;m.position.addScaledVector(m.userData,dt);m.scale.multiplyScalar(.96);if(m.scale.x>.05)return true;scene.remove(m)});
   if(estado!='menu'){
     const vivos=tanques.filter(t=>t.userData.vivo&&!t.userData.ami);
