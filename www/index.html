@@ -17,7 +17,7 @@ canvas{display:block}
 </style></head><body>
 <div id="hud"><div id="info"></div><div id="nav"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div><button id="boom">DETONAR</button></div>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 10 tanques enemigos con 15 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 14 tanques enemigos con 20 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -36,11 +36,60 @@ const mat=c=>mats[c]??=new T.MeshLambertMaterial({color:c});
 function box(w,h,d,c,x,y,z,p=scene){const m=new T.Mesh(cubo,mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);p.add(m);return m}
 
 // Ciudad
-box(900,1,900,0x3b3936,0,-.5,0);
+box(1200,1,1200,0x3b3936,0,-.5,0);
 const muros=[], humos=[];
-for(let i=-12;i<12;i++)for(let j=-12;j<12;j++){
+// Lugares especiales
+const mur=(x,z,w,h,d=w)=>muros.push({x,z,w,h,d});
+function cartel(txt,x,y,z,fondo){const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');
+  g.fillStyle=fondo;g.fillRect(0,0,512,128);g.fillStyle='#eee';g.font='bold 72px sans-serif';g.textAlign='center';g.fillText(txt,256,90);
+  g.fillStyle='#111';for(let i=0;i<25;i++){g.beginPath();g.arc(R(0,512),R(0,128),R(2,7),0,7);g.fill()}
+  const m=new T.Mesh(new T.PlaneGeometry(12,3),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));m.position.set(x,y,z);scene.add(m)}
+const ruinas=(x,z,n,r)=>{for(let k=0;k<n;k++)box(R(.5,2.5),R(.3,1.5),R(.5,2.5),k%2?0x5d554c:0x2a2622,x+R(-r,r),.6,z+R(-r,r)).rotation.set(R(-.5,.5),R(0,3),R(-.5,.5))};
+const ventanas=(x,z,ancho,hondo,y)=>{for(let a=-ancho/2+2;a<ancho/2-1;a+=3.5)box(1.8,2,.2,Math.random()<.3?0x0b0b0b:0x2c3a46,x+a,y,z+hondo/2)};
+function escuela(x,z){
+  box(24,.3,24,0x7a7266,x,.15,z);
+  box(22,9,9,0xc2a25a,x,4.5,z-6);mur(x,z-6,11,9,4.5);box(23,.5,10,0x7a3426,x-2,9.2,z-6);
+  ventanas(x,z-6,22,9,3);ventanas(x,z-6,22,9,6.8);cartel('ESCUELA',x,10.8,z-1.4,'#7a3426');
+  box(.2,9,.2,0x999999,x-9,4.5,z+8);box(2.6,1.6,.1,0x6d8fb0,x-7.7,8,z+8);
+  for(const a of [2,8])box(.25,4,.25,0x335588,x+a,2,z+5);box(6.5,.25,.25,0x335588,x+5,4,z+5);box(.8,.2,.5,0xaa3322,x+4,1.2,z+5);
+  box(3,2.6,8,0xd9a514,x-5,1.6,z+5).rotation.y=.4;box(3.1,.9,6,0x14171a,x-5,2.3,z+5).rotation.y=.4;mur(x-5,z+5,2.5,3,3.5);
+  ruinas(x+10,z-2,22,3);humos.push([x+9,z-6]);
+}
+function comisaria(x,z){
+  box(24,.3,24,0x66625c,x,.15,z);
+  box(18,11,11,0x55687d,x,5.5,z-5);mur(x,z-5,9,11,5.5);box(19,.8,12,0x273446,x,11.2,z-5);
+  ventanas(x,z-5,18,11,4);ventanas(x,z-5,18,11,8);cartel('COMISARÍA',x,13,z+.8,'#1c3566');box(3,3.4,.3,0x14100c,x,1.7,z+.6);
+  for(const [a,r] of [[-7,.3],[6,-1.1]]){box(2.4,1,4.6,0x1d2f55,x+a,.9,z+7).rotation.y=r;box(2.2,.8,2.2,0xd8d8d8,x+a,1.8,z+7).rotation.y=r;box(1.6,.3,.5,0xff2222,x+a,2.4,z+7).rotation.y=r;mur(x+a,z+7,1.8,2.5)}
+  for(let a=-11;a<=11;a+=3.6)box(2.6,1,.8,0x9a8a60,x+a,.8,z+11);
+  ruinas(x-9,z-1,16,3);if(Math.random()<.5)humos.push([x+5,z-5]);
+}
+function parque(x,z){
+  box(58,.4,58,0x56583c,x,.2,z);cartel('PARQUE',x,7,z+29,'#7a2450');box(.4,6,.4,0x444444,x-6.5,3,z+29);box(.4,6,.4,0x444444,x+6.5,3,z+29);
+  // noria rota
+  const cx=x-10,cz=z-14,cy=17,r=14;
+  for(let k=0;k<24;k++){const a=k/24*Math.PI*2,px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r;
+    if(k!=3&&k!=4){box(3.8,.4,.4,0xb8b0a0,px,py,cz).rotation.z=a+Math.PI/2;mur(px,cz,1.2,py+.8,1);muros.at(-1).y=py-.8}
+    if(k%2==0&&k!=4){box(r,.2,.2,0x8a8478,(cx+px)/2,(cy+py)/2,cz).rotation.z=a;box(2,1.8,2,[0xa83a32,0x3a6a9a,0xc09a30][k/2%3],px,py-1.2,cz)}}
+  for(const l of [-1,1])box(.7,19,.7,0x555050,cx+l*4,8.5,cz).rotation.z=l*.45;mur(cx,cz,1.5,cy,1.5);
+  box(2,1.8,2,0xa83a32,cx+9,1.2,cz+5).rotation.z=.8;
+  // calesita
+  const ax=x+15,az=z+12;box(14,.8,14,0x8a3a50,ax,.8,az);mur(ax,az,7,7);
+  for(let k=0;k<8;k++){const a=k*.785,px=ax+Math.cos(a)*5.5,pz=az+Math.sin(a)*5.5;box(.25,5,.25,0xc0a040,px,3.5,pz);box(.6,1,1.6,k%2?0xcfc8b8:0x5a3a28,px,2.5,pz)}
+  const techo=new T.Mesh(new T.ConeGeometry(9,3.5,8),mat(0x8a2a2a));techo.position.set(ax,7.6,az);techo.rotation.z=.07;scene.add(techo);
+  // montaña rusa cortada
+  for(let k=0;k<60;k++){const a=k/60*Math.PI*2,px=x+Math.cos(a)*26,pz=z+Math.sin(a)*26,h=7+Math.sin(a*3)*4;
+    if(k>8&&k<14){ruinas(px,pz,3,2);continue}
+    box(2.9,.35,1.4,0xa04a20,px,h,pz).rotation.y=-a+Math.PI/2;if(k%3==0){box(.3,h,.3,0x4a4440,px,h/2,pz);mur(px,pz,.6,h)}}
+  ruinas(x,z,40,24);humos.push([x+4,z-2],[x-18,z+16]);
+}
+parque(0,-120);parque(-240,210);
+const especiales=new Map([['-2,2',comisaria],['1,2',escuela],['3,-3',comisaria],['-5,-2',escuela],['6,3',escuela],['-8,5',comisaria],['5,-9',escuela],['-4,-10',comisaria],['10,-4',comisaria],['-11,-5',escuela]]);
+const enParque=(x,z)=>[[0,-120],[-240,210]].some(([a,b])=>Math.abs(x-a)<30&&Math.abs(z-b)<30);
+for(let i=-16;i<16;i++)for(let j=-16;j<16;j++){
   const x=i*30+15,z=j*30+15;
-  if(i==0&&j==4)continue; // zona de despegue
+  if(i==0&&j==4)continue;
+  if(enParque(x,z))continue;
+  const esp=especiales.get(i+','+j);if(esp){esp(x,z);continue} // zona de despegue
   if(Math.random()<.18){ // edificio derrumbado
     for(let k=0;k<14;k++){const s=R(1,4);box(s,s*.6,s,0x5d554c,x+R(-8,8),s*.2,z+R(-8,8)).rotation.set(R(-.5,.5),R(0,3),R(-.5,.5))}
     box(1,.8,1,0xff6a10,x,.5,z).material=new T.MeshBasicMaterial({color:0xff6a10});
@@ -58,17 +107,17 @@ for(let i=-12;i<12;i++)for(let j=-12;j<12;j++){
   box(.2,R(3,7),.2,0x222222,x+w/4,h+2,z-w/4);
   for(let k=0;k<3;k++)box(R(1,4),R(1,4),R(1,4),c,x+R(-w/3,w/3),h,z+R(-w/3,w/3));
 }
-for(let c=-360;c<=360;c+=30)for(let a=-358;a<360;a+=9){box(.25,.04,3,0xc9c2a0,c,.03,a);box(3,.04,.25,0xc9c2a0,a,.04,c)}
-for(let i=0;i<300;i++){const x=Math.round(R(-11,11))*30+R(-3,3),z=R(-340,330); // cráteres y escombros
+for(let c=-480;c<=480;c+=30)for(let a=-478;a<480;a+=9){box(.25,.04,3,0xc9c2a0,c,.03,a);box(3,.04,.25,0xc9c2a0,a,.04,c)}
+for(let i=0;i<480;i++){const x=Math.round(R(-15,15))*30+R(-3,3),z=R(-460,450); // cráteres y escombros
   const s=R(2,5);box(s,.08,s,0x15120f,x,.06,z).rotation.y=R(0,3);
   for(let k=0;k<6;k++)box(R(.3,1),R(.2,.7),R(.3,1),0x4a433b,x+R(-s,s),.3,z+R(-s,s)).rotation.y=R(0,3)}
-for(let i=0;i<130;i++){const x=Math.round(R(-11,11))*30+R(-2.5,2.5),z=R(-340,330),r=R(0,3),c=[0x252220,0x5a2d20,0x39434a][i%3]; // autos quemados
+for(let i=0;i<200;i++){const x=Math.round(R(-15,15))*30+R(-2.5,2.5),z=R(-460,450),r=R(0,3),c=[0x252220,0x5a2d20,0x39434a][i%3]; // autos quemados
   box(2,.8,4,c,x,.7,z).rotation.y=r;box(1.8,.7,2,c,x,1.4,z).rotation.y=r;if(i<8)humos.push([x,z])}
-for(let x=-355;x<=355;x+=2.2){ // línea del frente
+for(let x=-475;x<=475;x+=2.2){ // línea del frente
   if(Math.abs(x%30)<5)continue;
   box(2,.6,1.2,0x9a8a60,x,.3,45);box(1.8,.5,1,0x8a7a52,x,.85,45);
   box(.15,1.4,.15,0x333333,x,.7,40).rotation.z=R(-.4,.4);box(2.4,.08,.08,0x555555,x,1,40).rotation.z=R(-.3,.3)}
-for(let x=-330;x<=330;x+=60)for(const [z,c] of [[52,0x2a6cd0],[33,0xc22a22]]){box(.2,6,.2,0x222222,x,3,z);box(2.4,1.4,.1,c,x+1.3,5.3,z)}
+for(let x=-450;x<=450;x+=60)for(const [z,c] of [[52,0x2a6cd0],[33,0xc22a22]]){box(.2,6,.2,0x222222,x,3,z);box(2.4,1.4,.1,c,x+1.3,5.3,z)}
 // Unir cajas en instancias para que no baje el rendimiento
 const grupos=new Map();
 for(const m of [...scene.children])if(m.geometry===cubo){const k=m.material.uuid+'|'+Math.floor(m.position.x/120)+'|'+Math.floor(m.position.z/120);(grupos.get(k)??grupos.set(k,[]).get(k)).push(m);scene.remove(m)}
@@ -76,7 +125,7 @@ for(const l of grupos.values()){const im=new T.InstancedMesh(cubo,l[0].material,
 // Trazadoras y explosiones lejanas
 const flash=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xffa030,transparent:true}));scene.add(flash);let tf=0;
 const humoM=new T.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.35,depthWrite:false});
-const bolas=humos.slice(0,40).flatMap(([x,z])=>[...Array(6)].map((_,k)=>{const m=new T.Mesh(new T.IcosahedronGeometry(2.5),humoM);m.userData={x,z,t:k/6};scene.add(m);return m}));
+const bolas=humos.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b)).slice(0,60).flatMap(([x,z])=>[...Array(6)].map((_,k)=>{const m=new T.Mesh(new T.IcosahedronGeometry(2.5),humoM);m.userData={x,z,t:k/6};scene.add(m);return m}));
 
 // Tanques (modelos 3D)
 async function cargar(dir,giro){
@@ -95,7 +144,7 @@ function crearTanques(){
     const g=new T.Group();g.position.set(x,0,z);scene.add(g);g.add((ami?mAliado:mEnemigo).clone());
     const faro=new T.Mesh(cubo,new T.MeshBasicMaterial({color:ami?0x2080ff:0xff2020,transparent:true,opacity:.3,depthWrite:false}));faro.scale.set(.5,22,.5);faro.position.y=15;g.add(faro);
     g.userData={faro,z,ami,f:R(0,6),vivo:true};return g};
-  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210]].map(lugar(false)),...[[-90,90],[-30,75],[60,100],[150,80],[-180,105],[210,90]].map(lugar(true))];
+  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210],[330,-150],[-360,-240],[150,-390],[-210,-360]].map(lugar(false)),...[[-90,90],[-30,75],[60,100],[150,80],[-180,105],[210,90]].map(lugar(true))];
 }
 
 // Sonido
@@ -106,7 +155,7 @@ function estallido(v=1){const n=ac.sampleRate,b=ac.createBuffer(1,n,n),d=b.getCh
 // Proyectiles de tanque
 const basico=c=>mats['b'+c]??=new T.MeshBasicMaterial({color:c});
 function particulas(p,n,f,c,g=20,tam=.5){for(let i=0;i<n;i++){const m=new T.Mesh(cubo,basico(c??(i%3?0xff8a18:0xffe060)));m.scale.setScalar(tam);m.position.copy(p);m.userData=new T.Vector3(R(-f,f),R(-f/3,f),R(-f,f));m.userData.g=g;scene.add(m);chispas.push(m)}}
-const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<m.w+h&&p.y<m.h+h);
+const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h);
 const gCuerpo=new T.CylinderGeometry(.18,.18,1.1,10).rotateX(Math.PI/2),gPunta=new T.ConeGeometry(.18,.5,10).rotateX(Math.PI/2).translate(0,0,.8),gFuego=new T.SphereGeometry(.2,8,6).translate(0,0,-.65);
 let obuses=[];const marcas=[];
 function disparar(t){
@@ -129,7 +178,7 @@ function moverObuses(dt){
       if(pared||blindado||m.position.y<0){impacto(m.position,pared);scene.remove(m);return false}}
     m.lookAt(m.position.clone().add(u.v));
     if((u.humo-=dt)<0){u.humo=.05;particulas(m.position,1,.5,0x8a8580,-2,.35)}
-    if(Math.abs(m.position.x)>400||Math.abs(m.position.z)>400){scene.remove(m);return false}return true});
+    if(Math.abs(m.position.x)>520||Math.abs(m.position.z)>520){scene.remove(m);return false}return true});
 }
 
 // Restos en llamas
@@ -167,8 +216,8 @@ onkeydown=e=>{teclas[e.code]=1;if(e.code=='Space')detonar()};onkeyup=e=>teclas[e
 const pos=new T.Vector3(),vel=new T.Vector3();
 const q=new T.Quaternion(),qa=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),arriba=new T.Vector3();let acro=false,pit=0,rol=0,pic=0;
 let yaw,bat,drones,estado='menu',espera=0,chispas=[];
-function nuevoDron(){pos.set(15,8,135);vel.set(0,0,0);yaw=0;bat=150;q.identity();pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
-function empezar(){amigo=false;audio();drones=15;crearTanques();nuevoDron();$('menu').style.display='none'}
+function nuevoDron(){pos.set(15,8,135);vel.set(0,0,0);yaw=0;bat=200;q.identity();pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
+function empezar(){amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
@@ -209,7 +258,7 @@ ren.setAnimationLoop(ahora=>{
     if(acro)cam.quaternion.copy(q).multiply(qa.setFromEuler(eu.set(.2,0,0)));else cam.quaternion.setFromEuler(eu.set(pit*.3-.08+(pic+=((sube<0?sube:0)-pic)*(1-Math.exp(-6*dt)))*.8,yaw,rol*.2));
     bat-=dt;
     osc.frequency.value=110+vel.length()*7+Math.abs(sube)*40;vol.gain.value=.05;
-    const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>370||Math.abs(pos.z)>370
+    const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>490||Math.abs(pos.z)>490
       ||solido(pos,.6)
       ||tanques.some(t=>Math.abs(pos.x-t.position.x)<2.5&&Math.abs(pos.z-t.position.z)<4&&pos.y<3.4);
     if(choque)detonar();
