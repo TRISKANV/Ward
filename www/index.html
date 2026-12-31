@@ -18,7 +18,7 @@ canvas{display:block}
 <div id="hud"><div id="info"></div><div id="nav"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div><button id="boom">DETONAR</button></div>
 <canvas id="ruido" width="276" height="184" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">Destruí los 14 tanques enemigos con 20 drones.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -128,9 +128,43 @@ function parque(x,z){
     box(2.9,.35,1.4,0xa04a20,px,h,pz).rotation.y=-a+Math.PI/2;if(k%3==0){box(.3,h,.3,0x4a4440,px,h/2,pz);mur(px,pz,.6,h)}}
   ruinas(x,z,40,24);humos.push([x+4,z-2],[x-18,z+16]);
 }
+// Base aliada
+function baseAliada(x,z){
+  const solidoBox=(dx,dz,w,h,d,c)=>{box(w,h,d,c,x+dx,h/2,z+dz);muros.push({x:x+dx,z:z+dz,w:w/2,d:d/2,h})};
+  box(58,.3,58,0x6a5c42,x,.15,z);
+  // perímetro: trinchera, sacos y barricadas, con entradas al norte y al sur
+  for(const l of [-1,1])for(const enX of [true,false])for(let a=-26;a<=26;a+=2.1){
+    if(enX&&Math.abs(a)<6)continue;
+    const P=(d,o=0)=>enX?[x+a+o,z+l*d]:[x+l*d,z+a+o];
+    for(let n=0;n<3;n++){const [px,pz]=P(26,n%2*.4);box(enX?2:1.1,.5,enX?1.1:2,n%2?0x9a8a60:0x857650,px,.55+n*.48,pz)}
+    const [tx,tz]=P(23.8);box(enX?2.1:2.4,.06,enX?2.4:2.1,0x2a2116,tx,.33,tz);
+    const [bx,bz]=P(22.3);box(enX?2.1:.7,.6,enX?.7:2.1,0x5a4a30,bx,.6,bz);
+    const [ax,az]=P(28.5);box(.15,1.3,.15,0x333333,ax,.8,az);box(enX?2.1:.07,.07,enX?.07:2.1,0x777777,ax,1.2,az)}
+  for(const l of [-1,1]){muros.push({x,z:z+l*26,w:0,d:0,h:0});
+    for(const a of [-16,16]){muros.push({x:x+a,z:z+l*26,w:10,d:.7,h:1.7},{x:x+l*26,z:z+a,w:.7,d:10,h:1.7})}
+    for(const a of [-4,4])for(const r of [.8,-.8])box(.3,3,.3,0x3a3a3e,x+a,1,z+l*31).rotation.set(r,0,r)}
+  // cajas de munición
+  for(const [a,b] of [[-17,8],[-14,8],[-15.5,8],[14,-12],[17,-12]]){const alto=a==-15.5?1.5:.65;box(2.4,.8,1.4,0x46532c,x+a,alto,z+b);box(2.45,.12,1.45,0xc9b13a,x+a,alto+.15,z+b);muros.push({x:x+a,z:z+b,w:1.2,d:.7,h:alto+.4})}
+  // bidones de combustible
+  const gb=new T.CylinderGeometry(.6,.6,1.7,12);
+  for(let i=0;i<9;i++){const m=new T.Mesh(gb,mat(i%3?0x8a2a20:0x3f4f2a));m.position.set(x+15+i%3*1.4,1.15,z+10+(i/3|0)*1.4);scene.add(m)}
+  muros.push({x:x+16.4,z:z+11.4,w:2.2,h:2});
+  // generadores con cables y luz
+  for(const a of [-18,-13]){solidoBox(a,-14,3,1.8,1.8,0xc08a1c);box(1.2,1,.1,0x1a1a1a,x+a,1.1,z-13.05);box(.25,1,.25,0x222222,x+a+1,2.2,z-14);box(.15,.08,12,0x111111,x+a,.35,z-7)}
+  // carpa de mando
+  solidoBox(0,17,11,2.6,6,0x55603a);for(const l of [-1,1])box(11.4,.25,4,0x465030,x,3.3,z+17+l*1.7).rotation.x=l*.5;
+  cartel('BASE ALIADA',x,5.4,z+13.8,'#1c3566');
+  box(.2,10,.2,0x999999,x-9,5,z+18);box(3.4,2,.1,0x2a6cd0,x-7.3,9,z+18);
+  // mesa de lanzamiento
+  box(4,.2,4,0x3a3f44,x,.7,z);for(const a of [-1.7,1.7])for(const b of [-1.7,1.7])box(.25,.5,.25,0x222222,x+a,.4,z+b);box(2.6,.03,.3,0xffd040,x,.82,z);box(.3,.03,2.6,0xffd040,x,.82,z);
+  for(const [a,b,r] of [[-9,-23.5,Math.PI],[9,-23.5,Math.PI],[-23.5,0,-1.57],[23.5,2,1.57]]){
+    const g=soldado();g.scale.setScalar(.8);g.position.set(x+a,.35,z+b);g.rotation.y=r;g.userData.brillo.visible=false;scene.add(g);box(.3,.25,.3,0x2a6cd0,x+a+.45,1.6,z+b)}
+  ruinas(x-12,z+2,8,2);ruinas(x+8,z-6,6,2);ruinas(x,z,30,28);
+}
+baseAliada(0,150);
 parque(0,-120);parque(-240,210);
-const especiales=new Map([['-2,2',comisaria],['1,2',escuela],['3,-3',comisaria],['-5,-2',escuela],['6,3',escuela],['-8,5',comisaria],['5,-9',escuela],['-4,-10',comisaria],['10,-4',comisaria],['-11,-5',escuela],['0,2',nido],['-3,1',nido],['3,1',nido],['-1,-2',nido],['2,-6',nido],['-6,-3',nido],['5,0',nido],['-4,4',nido],['7,-4',nido],['1,-8',nido]]);
-const enParque=(x,z)=>[[0,-120],[-240,210]].some(([a,b])=>Math.abs(x-a)<30&&Math.abs(z-b)<30);
+const especiales=new Map([['-2,2',comisaria],['1,2',escuela],['3,-3',comisaria],['-5,-2',escuela],['6,3',escuela],['-8,5',comisaria],['5,-9',escuela],['-4,-10',comisaria],['10,-4',comisaria],['-11,-5',escuela],['0,-3',nido],['-3,1',nido],['3,1',nido],['-1,-2',nido],['2,-6',nido],['-6,-3',nido],['5,0',nido],['-4,4',nido],['7,-4',nido],['1,-8',nido]]);
+const enParque=(x,z)=>[[0,-120],[-240,210],[0,150]].some(([a,b])=>Math.abs(x-a)<30&&Math.abs(z-b)<30);
 for(let i=-16;i<16;i++)for(let j=-16;j<16;j++){
   const x=i*30+15,z=j*30+15;
   if(i==0&&j==4)continue;
@@ -155,10 +189,10 @@ for(let i=-16;i<16;i++)for(let j=-16;j<16;j++){
 }
 for(let c=-480;c<=480;c+=30)for(let a=-478;a<480;a+=9){box(.25,.04,3,0xc9c2a0,c,.03,a);box(3,.04,.25,0xc9c2a0,a,.04,c)}
 for(let i=0;i<480;i++){const x=Math.round(R(-15,15))*30+R(-3,3),z=R(-460,450); // cráteres y escombros
-  const s=R(2,5);box(s,.08,s,0x15120f,x,.06,z).rotation.y=R(0,3);
+  if(enParque(x,z))continue;const s=R(2,5);box(s,.08,s,0x15120f,x,.06,z).rotation.y=R(0,3);
   for(let k=0;k<6;k++)box(R(.3,1),R(.2,.7),R(.3,1),0x4a433b,x+R(-s,s),.3,z+R(-s,s)).rotation.y=R(0,3)}
 for(let i=0;i<90;i++){const x=Math.round(R(-15,15))*30+R(-2.5,2.5),z=R(-460,450); // autos destruidos
-  autos.push([x,z,R(-.6,.6)+(i%5?0:1.5),0xffffff]);mur(x,z,1.4,1.7,2);if(i<8)humos.push([x,z])}
+  if(enParque(x,z))continue;autos.push([x,z,R(-.6,.6)+(i%5?0:1.5),0xffffff]);mur(x,z,1.4,1.7,2);if(i<8)humos.push([x,z])}
 for(let x=-475;x<=475;x+=2.2){ // línea del frente
   if(Math.abs(x%30)<5)continue;
   box(2,.6,1.2,0x9a8a60,x,.3,45);box(1.8,.5,1,0x8a7a52,x,.85,45);
@@ -297,7 +331,7 @@ function estatica(){
 function siseo(){const n=ac.sampleRate*1.8|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(Math.random()<.02?1:.35);const f=ac.createBufferSource(),g=ac.createGain();f.buffer=b;g.gain.value=.25;f.connect(g).connect(ac.destination);f.start()}
 
 // Francotiradores
-const base=new T.Vector3();let posado=true,gracia=0,alerta=false;
+const base=new T.Vector3();let primero=true,posado=true,gracia=0,alerta=false;
 const laser=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0xff2020}));laser.frustumCulled=false;scene.add(laser);
 let flashT=0;
 function reiniciarTiradores(){for(const f of tiradores){f.vivo=true;f.carga=0;f.espera=3;f.g.position.set(f.x,5.05,f.z);f.g.rotation.set(0,0,0)}}
@@ -336,9 +370,10 @@ let yaw,bat,drones,estado='menu',espera=0,chispas=[];
 function nuevoDron(){const azoteas=techos.filter(t=>t.z>50&&t.z<280&&Math.abs(t.x)<250);
   if(Math.random()<.5){const t=azoteas[Math.random()*azoteas.length|0];pos.set(t.x,t.h+.9,t.z-t.w+.6)}
   else do{pos.set(Math.round(R(-8,8))*30+R(-2,2),.8,R(60,280))}while(solido(pos,1));
+  if(primero){pos.set(0,1.5,150);yaw=0;q.identity();primero=false}
   base.copy(pos);posado=true;gracia=0;vel.set(0,0,0);yaw=0;bat=200;const e=tanques.filter(t=>t.userData.vivo&&!t.userData.ami).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
   if(e)yaw=Math.atan2(pos.x-e.position.x,pos.z-e.position.z);q.setFromEuler(eu.set(0,yaw,0));pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
-function empezar(){reiniciarTiradores();obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
+function empezar(){primero=true;reiniciarTiradores();obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
