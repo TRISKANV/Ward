@@ -37,7 +37,7 @@ const mat=c=>mats[c]??=new T.MeshLambertMaterial({color:c});
 function box(w,h,d,c,x,y,z,p=scene){const m=new T.Mesh(cubo,mat(c));m.scale.set(w,h,d);m.position.set(x,y,z);p.add(m);return m}
 
 // Ciudad
-box(1200,1,1200,0x3b3936,0,-.5,0);
+box(1800,1,1800,0x3b3936,0,-.5,0);
 const muros=[], humos=[], autos=[], techos=[], tiradores=[];
 // Francotirador
 function soldado(){
@@ -199,9 +199,56 @@ for(let x=-475;x<=475;x+=2.2){ // línea del frente
   box(.15,1.4,.15,0x333333,x,.7,40).rotation.z=R(-.4,.4);box(2.4,.08,.08,0x555555,x,1,40).rotation.z=R(-.3,.3)}
 for(let x=-450;x<=450;x+=60)for(const [z,c] of [[52,0x2a6cd0],[33,0xc22a22]]){box(.2,6,.2,0x222222,x,3,z);box(2.4,1.4,.1,c,x+1.3,5.3,z)}
 // Unir cajas en instancias para que no baje el rendimiento
+// Bosque, pantano y caminos de tierra
+const naturales=new Set(),celdas=new Map();
+const geo=g=>(naturales.add(g),g);
+const gTronco=geo(new T.CylinderGeometry(.6,1,1,6)),gCopa=geo(new T.ConeGeometry(1,1,7)),gMata=geo(new T.IcosahedronGeometry(1,0)),gRoca=geo(new T.DodecahedronGeometry(1)),gDisco=geo(new T.CircleGeometry(1,14).rotateX(-Math.PI/2));
+function pon(g,c,x,y,z,sx,sy,sz,ry=0,rz=0){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(0,ry,rz);scene.add(m);return m}
+function tronco(x,z,r,h){const k=(x/20|0)+','+(z/20|0);(celdas.get(k)??celdas.set(k,[]).get(k)).push({x,z,r,h})}
+// caminos: [eje, posición, desde, hasta]
+const caminos=[['z',-240,-320,-790],['z',-60,-330,-790],['z',60,-360,-790],['z',150,-390,-790],['x',-180,-330,-790],['x',90,-360,-790],['z',0,178,790]];
+const curva=(c,a)=>c[1]+(Math.abs(a)>480?Math.sin((Math.abs(a)-480)/45)*18:0);
+const enCamino=(x,z,h=7)=>caminos.some(c=>{const a=c[0]=='z'?z:x,o=c[0]=='z'?x:z;return a>=Math.min(c[2],c[3])&&a<=Math.max(c[2],c[3])&&Math.abs(o-curva(c,a))<h});
+for(const c of caminos){const dir=Math.sign(c[3]-c[2]);
+  for(let a=c[2];dir*(c[3]-a)>0;a+=dir*6){
+    const o=curva(c,a),giro=Math.atan((curva(c,a+dir*6)-o)/(dir*6)),ez=c[0]=='z';
+    const P=(d,y,w,h,l,col)=>box(ez?w:l,h,ez?l:w,col,ez?o+d:a,y,ez?a:o+d).rotation.y=ez?giro:-giro;
+    P(0,.07,8+R(-.5,.8),.05,7,0x75583a);for(const d of [-1.8,1.8])P(d+R(-.15,.15),.11,.9,.04,6.6,0x49351f);
+    if(Math.random()<.5)pon(gRoca,0x6a5a48,ez?o+R(-5,5):a,.15,ez?a:o+R(-5,5),R(.2,.6),R(.15,.4),R(.2,.6),R(0,3));
+  }}
+// suelo natural
+for(const [x,z,w,d,col] of [[0,-690,1800,420,0x34401f],[-690,0,420,960,0x34401f],[0,690,1800,420,0x343a22],[690,0,420,960,0x343a22]])box(w,.1,d,col,x,0,z);
+const verdes=[0x2f4a24,0x3d5a2a,0x4a5e2c,0x27402a,0x5a5c2a];
+for(let x=-780;x<780;x+=15)for(let z=-780;z<780;z+=15){
+  if(Math.abs(x)<488&&Math.abs(z)<488)continue;
+  const px=x+R(-5,5),pz=z+R(-5,5);if(enCamino(px,pz,10))continue;
+  const pantano=pz>480||(px>480&&pz>-480),azar=Math.random(),h=R(9,19),v=verdes[Math.random()*5|0];
+  if(!pantano){
+    if(azar<.72){tronco(px,pz,2,h);pon(gTronco,0x4a3522,px,h*.3,pz,.7,h*.6,.7);
+      for(let k=0;k<3;k++)pon(gCopa,v,px,h*(.45+k*.2),pz,4.2-k,h*.34,4.2-k,R(0,3))}
+    else if(azar<.86){tronco(px,pz,2.5,h*.8);pon(gTronco,0x5a4028,px,h*.3,pz,.8,h*.6,.8);
+      for(let k=0;k<3;k++)pon(gMata,v,px+R(-2,2),h*.65+R(-1,2),pz+R(-2,2),R(2,3.5),R(2,3),R(2,3.5),R(0,3))}
+    else if(azar<.93)pon(gTronco,0x4a3522,px,.6,pz,.7,R(5,9),.7,R(0,3),1.57);
+  }else{
+    if(azar<.45){const r=R(4,8);pon(gDisco,azar<.2?0x1f3330:0x2c3d22,px,.1+azar*.05,pz,r,1,r*R(.6,1),R(0,3));
+      for(let k=0;k<4;k++)pon(gDisco,0x5f7a2a,px+R(-r,r)*.6,.18,pz+R(-r,r)*.6,.7,1,.7)}
+    else if(azar<.75){tronco(px,pz,1.2,h*.8);pon(gTronco,0x4d453a,px,h*.4,pz,.7,h*.8,.7,0,R(-.12,.12));
+      for(let k=0;k<4;k++){const g=R(0,6),i=k%2?1:-1;pon(gTronco,0x4d453a,px+i*1.3*Math.cos(g),h*R(.45,.75),pz-i*1.3*Math.sin(g),.22,R(2.5,4),.22,g,-i*.9)}}
+    else pon(gDisco,0x3b2f1f,px,.09,pz,R(3,6),1,R(3,6));
+  }
+  // sotobosque
+  for(let k=0;k<3;k++){const ax=px+R(-6,6),az=pz+R(-6,6);if(enCamino(ax,az,6))continue;
+    if(pantano)for(let n=0;n<4;n++){const bx=ax+R(-1,1),bz=az+R(-1,1),a2=R(1,2.6);box(.1,a2,.1,0x8a8a3a,bx,a2/2,bz).rotation.z=R(-.2,.2);if(n==0)box(.22,.5,.22,0x5a3418,bx,a2,bz)}
+    else if(k<2)pon(gMata,verdes[k],ax,.5,az,R(.6,1.6),R(.4,1),R(.6,1.6),R(0,3));
+    else pon(gRoca,0x6a6a60,ax,.3,az,R(.4,1.4),R(.3,.9),R(.4,1.4),R(0,3))}
+}
+function arbol(p,h){const a=p.x/20|0,b=p.z/20|0;
+  for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const t of celdas.get((a+i)+','+(b+j))??[])if(p.y<t.h+h&&Math.hypot(p.x-t.x,p.z-t.z)<t.r+h)return true;
+  return false}
 const grupos=new Map(),blanco=new T.MeshLambertMaterial();
-for(const m of [...scene.children])if(m.geometry===cubo){const liso=m.material.isMeshLambertMaterial,k=(liso?'L':m.material.uuid)+'|'+Math.floor(m.position.x/120)+'|'+Math.floor(m.position.z/120);(grupos.get(k)??grupos.set(k,[]).get(k)).push(m);scene.remove(m)}
-for(const [k,l] of grupos){const liso=k[0]=='L',im=new T.InstancedMesh(cubo,liso?blanco:l[0].material,l.length);l.forEach((o,i)=>{o.updateMatrix();im.setMatrixAt(i,o.matrix);if(liso)im.setColorAt(i,o.material.color)});im.computeBoundingSphere();scene.add(im)}
+for(const m of [...scene.children])if(m.geometry===cubo||naturales.has(m.geometry)){const liso=m.material.isMeshLambertMaterial,k=(liso?'L':m.material.uuid)+'|'+m.geometry.uuid+'|'+Math.floor(m.position.x/120)+'|'+Math.floor(m.position.z/120);(grupos.get(k)??grupos.set(k,[]).get(k)).push(m)}
+scene.children=scene.children.filter(m=>!(m.geometry===cubo||naturales.has(m.geometry)));
+for(const [k,l] of grupos){const liso=k[0]=='L',im=new T.InstancedMesh(l[0].geometry,liso?blanco:l[0].material,l.length);l.forEach((o,i)=>{o.updateMatrix();im.setMatrixAt(i,o.matrix);if(liso)im.setColorAt(i,o.material.color)});im.computeBoundingSphere();scene.add(im)}
 const flash=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xffa030,transparent:true}));scene.add(flash);let tf=0;
 const humoM=new T.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.35,depthWrite:false});
 const bolas=humos.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b)).slice(0,60).flatMap(([x,z])=>[...Array(6)].map((_,k)=>{const m=new T.Mesh(new T.IcosahedronGeometry(2.5),humoM);m.userData={x,z,t:k/6};scene.add(m);return m}));
@@ -251,7 +298,7 @@ function estallido(v=1){const n=ac.sampleRate,b=ac.createBuffer(1,n,n),d=b.getCh
 // Proyectiles de tanque
 const basico=c=>mats['b'+c]??=new T.MeshBasicMaterial({color:c});
 function particulas(p,n,f,c,g=20,tam=.5){for(let i=0;i<n;i++){const m=new T.Mesh(cubo,basico(c??(i%3?0xff8a18:0xffe060)));m.scale.setScalar(tam);m.position.copy(p);m.userData=new T.Vector3(R(-f,f),R(-f/3,f),R(-f,f));m.userData.g=g;scene.add(m);chispas.push(m)}}
-const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h);
+const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h)||((Math.abs(p.x)>475||Math.abs(p.z)>475)&&arbol(p,h));
 const gCuerpo=new T.CylinderGeometry(.18,.18,1.1,10).rotateX(Math.PI/2),gPunta=new T.ConeGeometry(.18,.5,10).rotateX(Math.PI/2).translate(0,0,.8),gFuego=new T.SphereGeometry(.2,8,6).translate(0,0,-.65);
 let obuses=[];const marcas=[];
 function veA(t,o){
@@ -291,7 +338,7 @@ function moverObuses(dt){
       if(pared||blindado||m.position.y<0){impacto(m.position,pared);scene.remove(m);return false}}
     m.lookAt(m.position.clone().add(u.v));
     if((u.humo-=dt)<0){u.humo=.05;particulas(m.position,1,.5,0x8a8580,-2,.35)}
-    if(Math.abs(m.position.x)>520||Math.abs(m.position.z)>520){scene.remove(m);return false}return true});
+    if(Math.abs(m.position.x)>740||Math.abs(m.position.z)>740){scene.remove(m);return false}return true});
 }
 
 // Restos en llamas
@@ -416,7 +463,7 @@ ren.setAnimationLoop(ahora=>{
     if(posado){if(sube>.15){posado=false;vel.set(0,9,0);gracia=.7}else{pos.copy(base);vel.set(0,0,0);bat+=dt}}
     gracia-=dt;bat-=dt;
     osc.frequency.value=110+vel.length()*7+Math.abs(sube)*40;vol.gain.value=.05;
-    const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>490||Math.abs(pos.z)>490
+    const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>690||Math.abs(pos.z)>690
       ||solido(pos,.6)
       ||tanques.some(t=>Math.abs(pos.x-t.position.x)<2.5&&Math.abs(pos.z-t.position.z)<4&&pos.y<3.4);
     if(choque&&!posado&&gracia<=0)detonar();
