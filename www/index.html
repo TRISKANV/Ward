@@ -129,14 +129,80 @@ function parque(x,z){
     box(2.9,.35,1.4,0xa04a20,px,h,pz).rotation.y=-a+Math.PI/2;if(k%3==0){box(.3,h,.3,0x4a4440,px,h/2,pz);mur(px,pz,.6,h)}}
   ruinas(x,z,40,24);humos.push([x+4,z-2],[x-18,z+16]);
 }
-// Base aliada en el pantano
-function baseAliada(x,z){
-  box(156,.3,156,0x6a5c42,x,.15,z);
-  cartel('BASE ALIADA',x,8,z-77,'#1c3566');for(const l of [-6.5,6.5])box(.4,7,.4,0x444444,x+l,3.5,z-77);
-  box(.25,14,.25,0x999999,x-12,7,z+10);box(5,3,.1,0x2a6cd0,x-9.4,12.4,z+10);
-  box(5,.2,5,0x3a3f44,x,.7,z);for(const a of [-2.2,2.2])for(const b of [-2.2,2.2])box(.25,.5,.25,0x222222,x+a,.4,z+b);box(3,.03,.3,0xffd040,x,.82,z);box(.3,.03,3,0xffd040,x,.82,z);
-  for(const [a,b,r] of [[-20,-68,Math.PI],[20,-68,Math.PI],[-68,0,-1.57],[68,0,1.57],[-8,8,Math.PI],[10,66,0]]){
-    const g=soldado();g.position.set(x+a,.35,z+b);g.rotation.y=r;g.userData.brillo.visible=false;scene.add(g);box(.35,.3,.35,0x2a6cd0,x+a+.55,1.9,z+b)}
+// Base aliada amurallada
+function baseAliada(X,Z){
+  const basicos={},luz=(m,c)=>{m.material=basicos[c]??=new T.MeshBasicMaterial({color:c});return m};
+  const b=(x,y,z,w,h,d,c)=>box(w,h,d,c,X+x,y,Z+z);
+  // caja sólida apoyada en la altura y
+  const S=(x,y,z,w,h,d,c)=>{muros.push({x:X+x,z:Z+z,w:w/2,d:d/2,y,h:y+h});return b(x,y+h/2,z,w,h,d,c)};
+  const verde=0x566b35,techo=0x3f5228,gris=0x8b9099,oscuro=0x565c66,amarillo=0xe8b820,negro=0x1b1d20,cian=0x40e8ff;
+  b(0,.15,0,156,.3,156,0x5f7f3c);
+  // calles
+  b(0,.33,0,150,.06,14,0x34363a);b(0,.34,-55,14,.06,100,0x34363a);
+  for(let a=-72;a<73;a+=7)b(a,.38,0,3,.02,.4,0xd8d8d0);for(let a=-102;a<-9;a+=7)b(0,.39,a,.4,.02,3,0xd8d8d0);
+  b(42,.32,30,52,.05,46,0x55585e);b(-42,.32,40,46,.05,34,0x55585e);
+  // muralla, pilares y alambrado
+  const tramo=(x,z,enX)=>{S(x,0,z,enX?10:1.6,6,enX?1.6:10,gris);S(x-(enX?5:0),0,z-(enX?0:5),2.4,7,2.4,oscuro);
+    for(const y of [7.3,7.9])b(x,y,z,enX?10:.08,.08,enX?.08:10,0x222222);b(x,6.8,z,.2,1.8,.2,0x222222)};
+  for(let a=-70;a<=70;a+=10){tramo(a,75,true);if(Math.abs(a)>10){tramo(a,-75,true);tramo(-75,a,false);tramo(75,a,false)}}
+  // portones
+  const porton=(x,z,enX)=>{for(const l of [-12,12]){const px=enX?x+l:x,pz=enX?z:z+l;S(px,0,pz,6,11,6,gris);luz(b(px,11.6,pz,1.4,1.2,1.4,0),0xffb020);
+      for(let k=0;k<6;k++)b(px,.6+k*.5,pz,6.15,.5,6.15,k%2?amarillo:negro)}
+    S(x,9,z,enX?18:3,2,enX?3:18,oscuro)};
+  porton(0,-75,true);porton(-75,0,false);porton(75,0,false);cartel('PUESTO 1',X,13,Z-76.6,'#1c3566');
+  // torres de las esquinas
+  const octo=new T.CylinderGeometry(1,1,1,8),torreon=(x,z,r,h,y,c)=>{const m=new T.Mesh(octo,mat(c));m.scale.set(r,h,r);m.position.set(X+x,y+h/2,Z+z);scene.add(m)};
+  for(const x of [-75,75])for(const z of [-75,75]){torreon(x,z,4,11,0,gris);torreon(x,z,5,2.5,11,oscuro);torreon(x,z,5.4,.5,15,gris);for(const a of [-3.5,3.5])b(x+a,14.2,z,.5,1.6,.5,oscuro);muros.push({x:X+x,z:Z+z,w:5,h:15.5})}
+  // torres de vigilancia
+  for(const [x,z] of [[-12,62],[14,-64],[67,-12]]){for(const i of [-2.5,2.5])for(const j of [-2.5,2.5])b(x+i,6,z+j,.5,12,.5,0x3c4148);
+    for(const y of [4,8])for(const l of [-2.5,2.5]){b(x,y,z+l,5,.25,.25,0x3c4148);b(x+l,y,z,.25,.25,5,0x3c4148)}
+    S(x,12,z,7,.5,7,oscuro);for(const l of [-3.3,3.3]){b(x,13.2,z+l,7,1.4,.25,verde);b(x+l,13.2,z,.25,1.4,7,verde);for(const k of [-3.3,3.3])b(x+l,14.6,z+k,.3,2,.3,negro)}
+    S(x,15.6,z,8,.6,8,techo)}
+  // edificio con interior; f = lado de la puerta (+1 sur, -1 norte)
+  function edificio(x,z,w,d,h,f,nombre){
+    const zf=z+f*d/2;b(x,.45,z,w,.1,d,0x4a4e55);
+    S(x,0,z-f*d/2,w,h,.8,verde);for(const l of [-1,1]){S(x+l*w/2,0,z,.8,h,d,verde);S(x+l*(w/4+2.25),0,zf,w/2-4.5,h,.8,verde);
+      b(x+l*(w/4+2),3.4,zf+f*.45,w/4,1.1,.1,0x1c2a34)}
+    S(x,5.2,zf,9,h-5.2,.8,verde);S(x,h,z,w+1.6,.8,d+1.6,techo);
+    for(let k=0;k<3;k++){b(x-w/3+k*w/3,h+1.2,z,2,.8,2,gris)}
+    for(let a=-w/2+1;a<w/2-1;a+=2)b(x+a,.9,zf+f*.5,1,.9,.1,Math.round(a)%4?amarillo:negro);
+    for(const l of [-w/4,w/4])luz(b(x+l,h-.15,z,.5,.15,d-4,0),0xf0fff0);
+    if(nombre)cartel(nombre,X+x,h+2.6,Z+zf+f*.9,nombre=='ARMERÍA'?'#8a1c1c':'#7a5a10');
+  }
+  // puesto de mando
+  edificio(-42,42,34,22,8,-1,'MANDO');
+  S(-42,0,42,7,1.6,7,oscuro);luz(b(-42,1.68,42,5.6,.1,5.6,0),cian);const holo=luz(b(-42,4,42,1.8,1.8,1.8,0),cian);holo.rotation.set(.78,0,.78);
+  b(-42,4.4,52.4,20,4.6,.2,0x10182a);luz(b(-42,4.4,52.2,6,4,.1,0),cian);
+  for(let k=0;k<12;k++){const a=(k<6?-50.5+k*1.1:-37.5+(k-6)*1.1),h=1+(k*7%5)*.5;luz(b(a,2.4+h/2,52.15,.7,h,.1,0),k%2?0xffd040:0x50f0a0)}
+  for(const a of [-54,-48,-36,-30]){b(a,1.6,49,3.6,1.4,1.6,gris);luz(b(a,2.9,49.3,2.2,1.2,.15,0),0x2090c0);b(a,1.1,46.8,1.2,.9,1.2,negro);b(a,2,46.2,1.2,1.2,.2,negro)}
+  b(-30,10,45,.2,3,.2,gris);const plato=new T.Mesh(new T.SphereGeometry(2.6,12,6,0,7,0,1),new T.MeshLambertMaterial({color:0xd8dde0,side:T.DoubleSide}));plato.position.set(X-52,11.5,Z+44);plato.rotation.x=2.5;scene.add(plato);
+  // armería
+  edificio(-56,-26,18,18,8,1,'ARMERÍA');
+  b(-56,3.8,-34.4,15,5.4,.2,0x23262c);for(let k=0;k<4;k++){luz(b(-56,2+k*1.25,-34.2,14.6,.1,.1,0),cian);
+    if(k<3)for(let n=0;n<5;n++){const x=-61.5+n*2.8,y=2.6+k*1.25;b(x,y,-34.15,1.7,.22,.15,[0x2a2a2a,0x8a5a30,0x9a2a5a,0x2a6a8a,0xc0a030][(n+k)%5]);b(x-.6,y-.25,-34.15,.3,.45,.15,negro);b(x+1.1,y+.04,-34.15,.7,.08,.1,negro)}}
+  S(-56,0,-26,8,1.8,3,gris);b(-56,1.95,-26,8.4,.2,3.4,negro);luz(b(-56,.9,-24.45,7,.25,.1,0),cian);
+  for(let k=0;k<3;k++){b(-64.2,1.2+k*1.7,-27,1,.2,10,oscuro);for(let n=0;n<4;n++)b(-64.2,1.8+k*1.7,-31+n*2.6,.9,1,1.8,(n+k)%2?0x9a6a38:0x4a6a3a)}
+  // barracas
+  for(const z of [-22,-40,-58]){edificio(-28,z,26,10,6,1);
+    for(const x of [-38,-32,-24,-18])for(const y of [1,3]){b(x,y,z-2,2.2,.3,4.6,0x6a7078);b(x,y+.3,z-2,2,.3,4.2,0x3d5a34);b(x,y+.55,z-3.8,1.6,.3,.8,0xd8d2c0)}}
+  // hangar de tres bahías
+  S(42,0,59,44,10,1,verde);for(const x of [20,64])S(x,0,48,1,10,23,verde);for(const x of [34.7,49.3])S(x,0,48,1,10,23,verde);
+  for(const x of [20,34.7,49.3,64])S(x,0,36.5,1.8,10,1.8,verde);S(42,10,48,46,1,25,techo);
+  for(let k=0;k<30;k++)b(20.7+k*1.47,9.3,36.3,1.47,1.3,.3,k%2?amarillo:negro);
+  for(const x of [27,42,57]){luz(b(x,9.8,48,.5,.15,16,0),0xf0fff0);for(const l of [-5,5])b(x+l,.4,48,.3,.05,20,amarillo)}
+  // campo de tiro
+  b(45,.34,-37,44,.05,42,0xc89858);
+  for(const z of [-59,-15])for(let x=24;x<68;x+=2.2)for(let n=0;n<2;n++)S(x+n*.5,.3+n*.55,z,2,.55,1.2,n?0x9a8a60:0x857650);
+  S(21,5,-37,8,.5,34,techo);for(let z=-54;z<=-20;z+=8.5){S(21,0,z,7,5,.3,0xb8bcc2);for(const x of [17.5,24.5])b(x,2.6,z,.3,5,.4,amarillo);if(z<-20)b(23,2,z+4.25,2,.3,7,0x6b4a2c)}
+  const disco=new T.CylinderGeometry(1,1,1,18).rotateZ(Math.PI/2);
+  for(const x of [46,55,63])for(const z of [-50,-41,-33,-24]){b(x,.6,z,1.6,.4,2.4,negro);b(x,1.6,z,.2,2,.2,negro);
+    for(const [r,c,k] of [[1.3,0xd03020,0],[.85,0xf0f0e8,1],[.4,0xd03020,2]]){const m=new T.Mesh(disco,mat(c));m.scale.set(.2+k*.04,r,r);m.position.set(X+x,3.2,Z+z);scene.add(m)}}
+  // plataforma de lanzamiento
+  b(0,.7,22,5,.2,5,0x3a3f44);for(const i of [-2.2,2.2])for(const j of [-2.2,2.2]){b(i,.4,22+j,.25,.5,.25,negro);luz(b(i,.95,22+j,.4,.3,.4,0),cian)}
+  b(0,.82,22,3,.03,.3,amarillo);b(0,.82,22,.3,.03,3,amarillo);
+  b(12,7,22,.25,14,.25,0xaaaaaa);b(14.6,12.4,22,5,3,.1,0x2a6cd0);
+  for(const [x,z,r] of [[-9,-68,Math.PI],[9,-68,Math.PI],[-68,-9,-1.57],[68,9,1.57],[-34,28,Math.PI],[30,-28,1.57]]){
+    const g=soldado();g.position.set(X+x,.35,Z+z);g.rotation.y=r;g.userData.brillo.visible=false;scene.add(g);box(.35,.3,.35,0x2a6cd0,X+x+.55,1.9,Z+z)}
 }
 baseAliada(0,585);
 parque(0,-120);parque(-240,210);
@@ -182,7 +248,7 @@ const gTronco=geo(new T.CylinderGeometry(.6,1,1,6)),gCopa=geo(new T.ConeGeometry
 function pon(g,c,x,y,z,sx,sy,sz,ry=0,rz=0){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(0,ry,rz);scene.add(m);return m}
 function tronco(x,z,r,h){const k=(x/20|0)+','+(z/20|0);(celdas.get(k)??celdas.set(k,[]).get(k)).push({x,z,r,h})}
 // caminos: [eje, posición, desde, hasta]
-const caminos=[['z',-240,-320,-790],['z',-60,-330,-790],['z',60,-360,-790],['z',150,-390,-790],['x',-180,-330,-790],['x',90,-360,-790],['z',0,300,505]];
+const caminos=[['z',-240,-320,-790],['z',-60,-330,-790],['z',60,-360,-790],['z',150,-390,-790],['x',-180,-330,-790],['x',90,-360,-790],['z',0,300,480]];
 const curva=(c,a)=>c[1]+(Math.abs(a)>480?Math.sin((Math.abs(a)-480)/45)*18:0);
 const enCamino=(x,z,h=7)=>caminos.some(c=>{const a=c[0]=='z'?z:x,o=c[0]=='z'?x:z;return a>=Math.min(c[2],c[3])&&a<=Math.max(c[2],c[3])&&Math.abs(o-curva(c,a))<h});
 for(const c of caminos){const dir=Math.sign(c[3]-c[2]);
@@ -232,20 +298,13 @@ const bolas=humos.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b)).slice(0,60).fla
 // Decoración de la base con modelos: se unen por material y se instancian
 async function decorarBase(){
   const Z=585,L={},pon3=(n,x,z,r=0)=>(L[n]??=[]).push([x,Z+z,r]),H=Math.PI/2;
-  for(let a=-72;a<=72;a+=4.9){
-    for(const l of [-75,75]){if(Math.abs(a)>18){pon3('concrete_wall',a,l);pon3('barbed_wire',a,l*1.055)}pon3('concrete_wall',l,a,H);pon3('barbed_wire',l*1.055,a,H)}}
-  for(const l of [-1,1]){
-    for(let a=24;a<=54;a+=9.6){pon3('trench_straight',l*a,-66,Math.PI)}
-    for(const b of [-70,70])pon3('sandbag_emplacement',l*70,b,Math.atan2(l,Math.sign(b)));
-    for(const b of [-72,72]){pon3('sandbag_emplacement',l*14,b,b<0?Math.PI:0);for(const d of [80,87])pon3('hedgehog',l*d*.17,b<0?-d:d)}
-    pon3('warning_sign',l*16,-80,Math.PI);pon3('anti_aircraft',l*60,-56);pon3('howitzer',l*42,-54,Math.PI);pon3('mortar',l*27,-55);
-    pon3('field_cannon_ammo',l*36,-50);pon3('shell_stack',l*48,-50);pon3('shell_stack',l*46,-48,H);
-    pon3('helipad',l*48,48);pon3('helicopter',l*48,48,l*.5)}
-  pon3('checkpoint',8,-74);
-  for(let i=0;i<3;i++){pon3('medical_tent',-60,-24+i*11);pon3('military_truck',-36,-28+i*7,.05);pon3('jeep',-18,-28+i*7);pon3('fuel_tank',62,-28+i*9,H);pon3('shipping_container',-20+i*8,62,H)}
-  for(const d of [0,13]){pon3('battle_tank',24+d,-22,H);pon3('apc',24+d,-6,H);pon3('missile_launcher',-60+d,18);pon3('generator',48+d*.6,12);pon3('supply_drop',16+d,30)}
-  pon3('bunker',-28,30,Math.PI);pon3('bunker',28,54,Math.PI);pon3('comms_tower',-64,64);pon3('water_tower',64,66);
-  for(let b=-66;b<=66;b+=9.6)if(Math.abs(b)>8)pon3('road_straight',0,b,H);pon3('road_cross',0,0);
+  pon3('missile_launcher',17,16,H);pon3('battle_tank',36,20,H);pon3('helicopter',55,19,.5);
+  pon3('apc',27,49,H);pon3('military_truck',42,49,H);pon3('jeep',57,48,H);pon3('apc',-38,0);
+  pon3('anti_aircraft',-68,66);pon3('anti_aircraft',68,66);
+  for(let i=0;i<3;i++){pon3('fuel_tank',-68,20+i*9,H);pon3('field_cannon_ammo',12,42+i*4);pon3('supply_drop',8+i*5,-40-i*6)}
+  pon3('generator',-64,60);pon3('generator',-58,60);pon3('shipping_container',30,67);pon3('shipping_container',42,67);
+  for(const [x,z] of [[-20,12],[24,9],[62,9],[-60,12],[12,-12],[-12,-70]])pon3('hedgehog',x,z);
+  for(const l of [-1,1])pon3('sandbag_emplacement',l*18,-84,Math.PI);
   for(let i=0;i<40;i++){const l=i%2?1:-1,x=l*(86+Math.random()*14),z=-90+Math.random()*180;pon3(['war_rocks','dead_tree','crater'][i%3],x,z,i)}
   const mats2={},loader=new GLTFLoader(),o=new T.Object3D();
   await Promise.all(Object.entries(L).map(async([n,l])=>{
@@ -427,7 +486,7 @@ let yaw,bat,drones,estado='menu',espera=0,chispas=[];
 function nuevoDron(){const azoteas=techos.filter(t=>t.z>50&&t.z<280&&Math.abs(t.x)<250);
   if(Math.random()<.5){const t=azoteas[Math.random()*azoteas.length|0];pos.set(t.x,t.h+.9,t.z-t.w+.6)}
   else do{pos.set(Math.round(R(-8,8))*30+R(-2,2),.8,R(60,280))}while(solido(pos,1));
-  if(primero){pos.set(0,1.5,585);yaw=0;q.identity();primero=false}
+  if(primero){pos.set(0,1.5,607);yaw=0;q.identity();primero=false}
   base.copy(pos);posado=true;gracia=0;vel.set(0,0,0);yaw=0;bat=200;const e=tanques.filter(t=>t.userData.vivo&&!t.userData.ami).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
   if(e)yaw=Math.atan2(pos.x-e.position.x,pos.z-e.position.z);q.setFromEuler(eu.set(0,yaw,0));pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
 function empezar(){primero=true;reiniciarTiradores();obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
