@@ -15,10 +15,10 @@ canvas{display:block}
 #menu{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 #go{padding:14px 40px;font:bold 18px monospace;background:#8a3;border:0}
 </style></head><body>
-<div id="hud"><div id="info"></div><div id="nav"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
-<div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div><button id="boom">DETONAR</button></div>
+<div id="hud"><div id="info"></div><div id="nav" style="white-space:pre"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
+<div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div></div>
 <canvas id="ruido" width="276" height="184" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque o tocá DETONAR cerca.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque para destruirlo.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -479,6 +479,10 @@ for(const id of ['l','r']){const el=$(id),k=el.firstChild;let pid=null,ox=0,oy=0
 }
 onkeydown=e=>{teclas[e.code]=1;if(e.code=='Space')detonar()};onkeyup=e=>teclas[e.code]=0;
 
+// Radar animado (Signal Sweep, licencia MIT)
+const hoja=n=>{const i=new Image();i.src='radar/'+n+'.png';return i},hRadar=hoja('radar'),hLock=hoja('lock'),hSonar=hoja('sonar');
+function cuadro(g,img,seg,x,y,t){const f=(seg*16|0)%16;if(img.complete&&img.naturalWidth)g.drawImage(img,f%4*128,(f>>2)*128,128,128,x,y,t,t)}
+
 // Juego
 const pos=new T.Vector3(),vel=new T.Vector3();
 const q=new T.Quaternion(),qa=new T.Quaternion(),eu=new T.Euler(0,0,0,'YXZ'),arriba=new T.Vector3();let acro=false,pit=0,rol=0,pic=0;
@@ -502,7 +506,7 @@ function detonar(){
   // La cámara se aleja para ver el impacto
   pos.addScaledVector(vel.normalize(),-7);pos.y+=4;
 }
-$('go').onclick=empezar;$('modo').onclick=()=>{acro=!acro;ejes.l=[0,0];$('l').firstChild.style.translate='0';eu.setFromQuaternion(q);pit=eu.x;rol=eu.z;yaw=eu.y;$('modo').textContent='MODO: '+(acro?'ACRO':'ÁNGULO')};$('boom').onpointerdown=detonar;
+$('go').onclick=empezar;$('modo').onclick=()=>{acro=!acro;ejes.l=[0,0];$('l').firstChild.style.translate='0';eu.setFromQuaternion(q);pit=eu.x;rol=eu.z;yaw=eu.y;$('modo').textContent='MODO: '+(acro?'ACRO':'ÁNGULO')};
 
 let antes=performance.now();
 ren.setAnimationLoop(ahora=>{
@@ -554,14 +558,16 @@ ren.setAnimationLoop(ahora=>{
     const cerca=vivos.sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
     if(cerca){const dx=cerca.position.x-pos.x,dz=cerca.position.z-pos.z;
       let a=Math.atan2(-dx,-dz)-yaw;a=Math.atan2(Math.sin(a),Math.cos(a));
-      $('nav').textContent=`OBJETIVO ${a>.3?'◀':a<-.3?'▶':'▲'} ${Math.hypot(dx,dz)|0} m`}
+      $('nav').textContent=`DRON  X ${pos.x|0}  Y ${-pos.z|0}\nOBJETIVO ${a>.3?'◀':a<-.3?'▶':'▲'}  X ${cerca.position.x|0}  Y ${-cerca.position.z|0}`}
   }
   if((tf-=dt)<-.6){tf=R(.3,.8);flash.position.set(R(-150,150),R(1,12),R(-160,-40))}
   flash.visible=tf>0;flash.scale.setScalar(2+(1-tf)*5);flash.material.opacity=Math.max(0,tf);
-  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);g.save();g.translate(60,60);g.rotate(yaw);
-  for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-4,y-4,8,8)}
+  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);cuadro(g,hRadar,seg,0,0,120);g.save();g.translate(60,60);g.rotate(yaw);
+  for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-3,y-3,6,6);
+    if(!t.userData.ami){const dist=Math.hypot(t.position.x-pos.x,t.position.z-pos.z);if(dist<120)cuadro(g,hSonar,seg,x-14,y-14,28);
+      if(!tanques.some(o=>o.userData.vivo&&!o.userData.ami&&Math.hypot(o.position.x-pos.x,o.position.z-pos.z)<dist))cuadro(g,hLock,seg,x-13,y-13,26)}}
   g.fillStyle='#fc3';g.fillRect(-60,(45-pos.z)*.2,120,2);g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
-  if(estado=='vuelo'&&(posado||alerta))$('nav').textContent=posado?'SUBÍ EL ACELERADOR PARA DESPEGAR':'⚠ FRANCOTIRADOR: ¡MOVETE! ⚠';
+  if(estado=='vuelo'&&(posado||alerta))$('nav').textContent+='\n'+(posado?'SUBÍ EL ACELERADOR PARA DESPEGAR':'⚠ FRANCOTIRADOR: ¡MOVETE! ⚠');
   $('nav').style.color=alerta?'#f44':'';
   $('ruido').style.display=estado=='boom'?'block':'none';if(estado=='boom')estatica();
   ren.render(scene,cam);
