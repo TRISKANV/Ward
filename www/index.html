@@ -55,6 +55,9 @@ function soldado(){
   b(.18,.18,.8,negro,.15,2.13,.95);b(.1,.45,.15,negro,.15,1.55,1.05,-.2);for(const x of [-.05,.35])b(.05,.8,.05,negro,x,1.5,2.1);
   for(let i=0;i<34;i++){const m=b(.08,R(.2,.5),.06,[0x66703c,0x3e4526,0x7a6c42][i%3],R(-.55,.55),R(1.1,2.55),R(-.7,-.05));m.rotation.z=R(-1,1)}
   const brillo=new T.Mesh(new T.SphereGeometry(.12,8,6),new T.MeshBasicMaterial({color:0xbfefff}));brillo.position.set(.15,2.13,1.37);g.add(brillo);
+  const partes=new Map();
+  for(const m of [...g.children])if(m!==brillo){m.updateMatrix();(partes.get(m.material)??partes.set(m.material,[]).get(m.material)).push(m.geometry.clone().applyMatrix4(m.matrix));g.remove(m)}
+  for(const [m,l] of partes)g.add(new T.Mesh(mergeGeometries(l),m));
   g.userData={brillo};return g;
 }
 // Edificio con interior
@@ -362,12 +365,23 @@ function crearTanques(){
 // Sonido
 let ac,osc,vol;
 function audio(){if(ac){ac.resume();return}ac=new AudioContext();osc=ac.createOscillator();vol=ac.createGain();osc.type='sawtooth';vol.gain.value=0;osc.connect(vol).connect(ac.destination);osc.start()}
-function estallido(v=1){const n=ac.sampleRate,b=ac.createBuffer(1,n,n),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3;const s=ac.createBufferSource();s.buffer=b;const gn=ac.createGain();gn.gain.value=v;s.connect(gn).connect(ac.destination);s.start()}
+let bEst;
+function estallido(v=1){if(!bEst){const n=ac.sampleRate;bEst=ac.createBuffer(1,n,n);const d=bEst.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3}
+  const f=ac.createBufferSource(),g=ac.createGain();f.buffer=bEst;g.gain.value=v;f.connect(g).connect(ac.destination);f.start()}
 
 // Proyectiles de tanque
 const basico=c=>mats['b'+c]??=new T.MeshBasicMaterial({color:c});
 function particulas(p,n,f,c,g=20,tam=.5){for(let i=0;i<n;i++){const m=new T.Mesh(cubo,basico(c??(i%3?0xff8a18:0xffe060)));m.scale.setScalar(tam);m.position.copy(p);m.userData=new T.Vector3(R(-f,f),R(-f/3,f),R(-f,f));m.userData.g=g;scene.add(m);chispas.push(m)}}
-const solido=(p,h=0)=>muros.some(m=>Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h)||((Math.abs(p.x)>475||Math.abs(p.z)>475)&&arbol(p,h));
+let malla=null;
+const clave=(i,j)=>(i+100)*1000+j+100;
+function armarMalla(){malla=new Map();for(const m of muros){const a=m.w+3,c=(m.d??m.w)+3;
+  for(let i=Math.floor((m.x-a)/40);i<=Math.floor((m.x+a)/40);i++)for(let j=Math.floor((m.z-c)/40);j<=Math.floor((m.z+c)/40);j++){const k=clave(i,j);(malla.get(k)??malla.set(k,[]).get(k)).push(m)}}}
+function solido(p,h=0){
+  if(!malla)armarMalla();
+  for(const m of malla.get(clave(Math.floor(p.x/40),Math.floor(p.z/40)))??[])
+    if(Math.abs(p.x-m.x)<m.w+h&&Math.abs(p.z-m.z)<(m.d??m.w)+h&&p.y<m.h+h&&p.y>(m.y??-9)-h)return true;
+  return (Math.abs(p.x)>475||Math.abs(p.z)>475)&&arbol(p,h);
+}
 const gCuerpo=new T.CylinderGeometry(.18,.18,1.1,10).rotateX(Math.PI/2),gPunta=new T.ConeGeometry(.18,.5,10).rotateX(Math.PI/2).translate(0,0,.8),gFuego=new T.SphereGeometry(.2,8,6).translate(0,0,-.65);
 let obuses=[];const marcas=[];
 function veA(t,o){
@@ -378,7 +392,9 @@ function veA(t,o){
   return true;
 }
 function combate(t,dt){
-  const u=t.userData,o=tanques.find(o=>o.userData.vivo&&o.userData.ami!==u.ami&&veA(t,o));
+  const u=t.userData;
+  if(!(u.busca>0)){u.busca=.4+Math.random()*.2;u.obj=tanques.find(o=>o.userData.vivo&&o.userData.ami!==u.ami&&veA(t,o))}
+  u.busca-=dt;const o=u.obj?.userData.vivo?u.obj:null;
   if(!o){u.tiro=R(2,4);return}
   t.rotation.y=o.position.z>t.position.z?0:Math.PI;
   if((u.tiro=(u.tiro??R(2,6))-dt)<0){u.tiro=R(5,10);disparar(t,o)}
@@ -508,6 +524,7 @@ function detonar(){
 }
 $('go').onclick=empezar;$('modo').onclick=()=>{acro=!acro;ejes.l=[0,0];$('l').firstChild.style.translate='0';eu.setFromQuaternion(q);pit=eu.x;rol=eu.z;yaw=eu.y;$('modo').textContent='MODO: '+(acro?'ACRO':'ÁNGULO')};
 
+scene.traverse(o=>{if(o.isInstancedMesh){o.updateMatrix();o.matrixAutoUpdate=false}});
 let antes=performance.now();
 ren.setAnimationLoop(ahora=>{
   const dt=Math.min((ahora-antes)/1000,.05);antes=ahora;
@@ -562,7 +579,7 @@ ren.setAnimationLoop(ahora=>{
   }
   if((tf-=dt)<-.6){tf=R(.3,.8);flash.position.set(R(-150,150),R(1,12),R(-160,-40))}
   flash.visible=tf>0;flash.scale.setScalar(2+(1-tf)*5);flash.material.opacity=Math.max(0,tf);
-  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);cuadro(g,hRadar,seg/4,0,0,120);g.save();g.translate(60,60);g.rotate(yaw);
+  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);if(hRadar.naturalWidth){g.save();g.translate(60,60);g.rotate(seg*Math.PI/2);g.drawImage(hRadar,0,0,128,128,-60,-60,120,120);g.restore()}g.save();g.translate(60,60);g.rotate(yaw);
   for(const t of tanques)if(t.userData.vivo){const u=t.userData,fase=((seg+u.f)%4)/4;
     if(!u.ami&&(!u.eco||fase<u.fase))u.eco={x:t.position.x,z:t.position.z};u.fase=fase;
     const p=u.ami?t.position:u.eco;g.globalAlpha=u.ami?1:Math.max(0,1-fase/.4)*(fase*16%1<.6?1:.35);
