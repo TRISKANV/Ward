@@ -18,7 +18,7 @@ canvas{display:block}
 <div id="hud"><div id="info"></div><div id="nav" style="white-space:pre"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div></div>
 <canvas id="ruido" width="276" height="184" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque para destruirlo.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque para destruirlo.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Rifle: "Voxel Sniper Rifle" de aushtonk (sketchfab.com/aushtonk), CC BY 4.0. Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -325,6 +325,60 @@ async function decorarBase(){
 }
 await decorarBase();
 
+// Francotiradores: brazos con huesos y rifle en las manos
+{
+  const cargador=new GLTFLoader();
+  const [elfo,arma]=await Promise.all([cargador.loadAsync('tirador.glb'),cargador.loadAsync('rifle/scene.gltf')]);
+  const V=(x,y,z)=>new T.Vector3(x,y,z),suave=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+  // pesos de cada vértice: torso, brazo y antebrazo de cada lado
+  const partes=[];elfo.scene.updateMatrixWorld(true);
+  elfo.scene.traverse(o=>{if(!o.isMesh)return;const g=o.geometry.clone().applyMatrix4(o.matrixWorld),p=g.attributes.position,I=[],P=[];
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),lim=y<.5?.108:y<.58?.09:y<.66?.078:.072;
+      const br=suave((Math.abs(x)-lim+.012)/.024)*suave((.75-y)/.06)*(y>.36?1:0),ante=suave((.6-y)/.06),l=x>0?1:3;
+      I.push(0,l,l+1,0);P.push(1-br,br*(1-ante),br*ante,0)}
+    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(I,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(P,4));
+    o.material.metalness=0;o.material.roughness=.9;partes.push([g,o.material])});
+  // rifle con el origen en la empuñadura y el cañón hacia +Z
+  const k=.62/95,rifle=new T.Group(),m=arma.scene;m.scale.setScalar(k);m.rotation.y=Math.PI/2;m.position.set(0,-9*k,22*k);
+  m.traverse(o=>{if(o.isMesh){o.material.metalness=.3;o.material.side=T.DoubleSide}});rifle.add(m);
+  for(const f of tiradores){
+    const g=f.g,br=g.userData.brillo;
+    for(const h of [...g.children])if(h!==br)g.remove(h);
+    const cuerpo=new T.Group();cuerpo.scale.setScalar(3.5);g.add(cuerpo);
+    const raiz=new T.Bone(),huesos=[raiz],brazos=[];
+    for(const l of [1,-1]){
+      const S=V(l*.09,.71,0),E=V(l*.125,.57,-.005),H=V(l*.16,.43,.01),h=new T.Bone(),c=new T.Bone();
+      h.position.copy(S);c.position.copy(E).sub(S);raiz.add(h);h.add(c);huesos.push(h,c);brazos.push({l,S,E,H,h,c});
+    }
+    const mallas=partes.map(([geo,mat])=>new T.SkinnedMesh(geo,mat));
+    mallas[0].add(raiz);mallas[0].updateMatrixWorld(true);const esqueleto=new T.Skeleton(huesos);
+    for(const x of mallas){x.bind(esqueleto,new T.Matrix4());x.frustumCulled=false;cuerpo.add(x)}
+    const r=rifle.clone();r.rotation.order='YXZ';cuerpo.add(r);
+    // cinemática inversa: la mano llega al punto indicado
+    const alcanzar=(b,meta)=>{
+      const l1=b.S.distanceTo(b.E),l2=b.E.distanceTo(b.H),v=meta.clone().sub(b.S),d=Math.min(v.length(),l1+l2-.002);v.normalize();
+      const a=(l1*l1-l2*l2+d*d)/(2*d),alto=Math.sqrt(Math.max(0,l1*l1-a*a)),polo=V(b.l*.7,-1,-.3);
+      polo.addScaledVector(v,-polo.dot(v)).normalize();
+      const codo=b.S.clone().addScaledVector(v,a).addScaledVector(polo,alto);
+      b.h.quaternion.setFromUnitVectors(b.E.clone().sub(b.S).normalize(),codo.clone().sub(b.S).normalize());
+      const dir=meta.clone().sub(codo).normalize().applyQuaternion(b.h.quaternion.clone().invert());
+      b.c.quaternion.setFromUnitVectors(b.H.clone().sub(b.E).normalize(),dir);
+    };
+    let u=0;
+    f.anim=(dt,blanco)=>{
+      f.mira=(f.mira??0)-dt;f.retro=Math.max(0,(f.retro??0)-dt*5);
+      u+=((f.mira>0?1:0)-u)*(1-Math.exp(-7*dt));
+      const resp=Math.sin(performance.now()/600+f.x)*.004,elev=Math.max(-.5,Math.min(.5,Math.atan2(blanco.y-7.6,Math.hypot(blanco.x-f.x,blanco.z-f.z))));
+      r.position.set(-.07,.56,.11).lerp(V(-.065,.7,.12),u);r.position.y+=resp;r.position.z-=f.retro*.035;
+      r.rotation.set(-.5*(1-u)-elev*u-f.retro*.12,.7*(1-u)+.22*u,0);r.updateMatrix();
+      alcanzar(brazos[1],V(0,-.01,0).applyMatrix4(r.matrix));
+      alcanzar(brazos[0],V(0,.035,.13).applyMatrix4(r.matrix));
+      br.position.set(0,.115,.16).applyMatrix4(r.matrix).multiplyScalar(3.5);
+    };
+    f.anim(1,V(f.x,7,f.z+50));
+  }
+}
+
 // Autos destruidos
 async function ponerAutos(){
   const modelos=await Promise.all([[1,Math.PI/2],[2,0]].map(async([n,giro])=>{
@@ -470,15 +524,16 @@ function reiniciarTiradores(){for(const f of tiradores){f.vivo=true;f.carga=0;f.
 function francotiradores(dt){
   alerta=false;if((flashT-=dt)<0)laser.visible=false;
   for(const f of tiradores){const br=f.g.userData.brillo;br.visible=f.vivo;if(!f.vivo)continue;
+    f.anim?.(dt,pos);
     br.scale.setScalar(1+f.carga*4);
     const dx=pos.x-f.x,dz=pos.z-f.z,dist=Math.hypot(dx,dz);
     if((f.espera-=dt)>0||estado!='vuelo'||posado||dist>75){f.carga=0;continue}
-    const a=Math.atan2(dx,dz),boca=new T.Vector3(f.x+Math.sin(a)*3,7,f.z+Math.cos(a)*3),p=new T.Vector3(),n=Math.ceil(boca.distanceTo(pos));
+    const a=Math.atan2(dx,dz),boca=new T.Vector3(f.x+Math.sin(a)*3,7.6,f.z+Math.cos(a)*3),p=new T.Vector3(),n=Math.ceil(boca.distanceTo(pos));
     let ve=true;for(let i=0;i<n&&ve;i++)if(solido(p.lerpVectors(boca,pos,i/n)))ve=false;
     if(!ve){f.carga=0;continue}
-    f.g.rotation.y=a;alerta=true;
+    f.g.rotation.y=a;alerta=true;f.mira=1.5;
     if((f.carga+=dt/1.6)<1)continue;
-    f.carga=0;f.espera=R(2,3.5);flashT=.12;laser.visible=true;
+    f.carga=0;f.espera=R(2,3.5);f.retro=1;flashT=.12;laser.visible=true;
     const da=Math.random()<Math.max(.12,.8-vel.length()*.02-dist*.003);
     laser.geometry.setFromPoints([boca,da?pos.clone().setY(pos.y-.4):pos.clone().add(new T.Vector3(R(-3,3),R(-2,2),R(-3,3)))]);
     particulas(boca,6,3,0xffd060,0,.25);estallido(.35);

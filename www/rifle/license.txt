@@ -1,0 +1,11 @@
+Model Information:
+* title:	Voxel Sniper Rifle
+* source:	https://sketchfab.com/3d-models/voxel-sniper-rifle-077bb1e084c24e63990a1688a8ef065f
+* author:	aushtonk (https://sketchfab.com/aushtonk)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Voxel Sniper Rifle" (https://sketchfab.com/3d-models/voxel-sniper-rifle-077bb1e084c24e63990a1688a8ef065f) by aushtonk (https://sketchfab.com/aushtonk) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
