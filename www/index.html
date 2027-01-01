@@ -556,17 +556,20 @@ ren.setAnimationLoop(ahora=>{
     const vivos=tanques.filter(t=>t.userData.vivo&&!t.userData.ami);
     $('info').textContent=`DRONES ${drones}\nVEL ${vel.length()*3.6|0} km/h\nACEL ${(ejes.l[1]+1)*50|0}%\nBATERÍA ${Math.max(0,bat|0)}s\nALTURA ${pos.y|0} m\nTANQUES ${vivos.length}`;
     const cerca=vivos.sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
-    if(cerca){const dx=cerca.position.x-pos.x,dz=cerca.position.z-pos.z;
+    if(cerca){const eco=cerca.userData.eco??cerca.position,dx=eco.x-pos.x,dz=eco.z-pos.z;
       let a=Math.atan2(-dx,-dz)-yaw;a=Math.atan2(Math.sin(a),Math.cos(a));
-      $('nav').textContent=`DRON  X ${pos.x|0}  Y ${-pos.z|0}\nOBJETIVO ${a>.3?'◀':a<-.3?'▶':'▲'}  X ${cerca.position.x|0}  Y ${-cerca.position.z|0}`}
+      $('nav').textContent=`DRON  X ${pos.x|0}  Y ${-pos.z|0}\nOBJETIVO ${a>.3?'◀':a<-.3?'▶':'▲'}  X ${eco.x|0}  Y ${-eco.z|0}`}
   }
   if((tf-=dt)<-.6){tf=R(.3,.8);flash.position.set(R(-150,150),R(1,12),R(-160,-40))}
   flash.visible=tf>0;flash.scale.setScalar(2+(1-tf)*5);flash.material.opacity=Math.max(0,tf);
-  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);cuadro(g,hRadar,seg,0,0,120);g.save();g.translate(60,60);g.rotate(yaw);
-  for(const t of tanques)if(t.userData.vivo){let x=(t.position.x-pos.x)*.2,y=(t.position.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-3,y-3,6,6);
+  const g=$('radar').getContext('2d');g.clearRect(0,0,120,120);cuadro(g,hRadar,seg/4,0,0,120);g.save();g.translate(60,60);g.rotate(yaw);
+  for(const t of tanques)if(t.userData.vivo){const u=t.userData,fase=((seg+u.f)%4)/4;
+    if(!u.ami&&(!u.eco||fase<u.fase))u.eco={x:t.position.x,z:t.position.z};u.fase=fase;
+    const p=u.ami?t.position:u.eco;g.globalAlpha=u.ami?1:Math.max(0,1-fase/.4)*(fase*16%1<.6?1:.35);
+    let x=(p.x-pos.x)*.2,y=(p.z-pos.z)*.2;const d=Math.hypot(x,y);if(d>54){x*=54/d;y*=54/d}g.fillStyle=t.userData.ami?'#39f':'#f33';g.fillRect(x-3,y-3,6,6);
     if(!t.userData.ami){const dist=Math.hypot(t.position.x-pos.x,t.position.z-pos.z);if(dist<120)cuadro(g,hSonar,seg,x-14,y-14,28);
-      if(!tanques.some(o=>o.userData.vivo&&!o.userData.ami&&Math.hypot(o.position.x-pos.x,o.position.z-pos.z)<dist))cuadro(g,hLock,seg,x-13,y-13,26)}}
-  g.fillStyle='#fc3';g.fillRect(-60,(45-pos.z)*.2,120,2);g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
+      if(!tanques.some(o=>o.userData.vivo&&!o.userData.ami&&Math.hypot(o.position.x-pos.x,o.position.z-pos.z)<dist))cuadro(g,hLock,seg,x-13,y-13,26)}g.globalAlpha=1}
+  g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
   if(estado=='vuelo'&&(posado||alerta))$('nav').textContent+='\n'+(posado?'SUBÍ EL ACELERADOR PARA DESPEGAR':'⚠ FRANCOTIRADOR: ¡MOVETE! ⚠');
   $('nav').style.color=alerta?'#f44':'';
   $('ruido').style.display=estado=='boom'?'block':'none';if(estado=='boom')estatica();
