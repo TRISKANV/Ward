@@ -15,10 +15,10 @@ canvas{display:block}
 #menu{position:fixed;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 #go{padding:14px 40px;font:bold 18px monospace;background:#8a3;border:0}
 </style></head><body>
-<div id="hud"><div id="info"></div><div id="nav" style="white-space:pre"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:110px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
+<div id="hud"><div id="info"></div><div id="nav" style="white-space:pre"></div><canvas id="radar" width="120" height="120" style="position:absolute;top:140px;left:20px;border-radius:50%;background:#0208"></canvas><button id="modo" style="position:absolute;right:130px;top:36px;padding:10px;pointer-events:auto">MODO: ÁNGULO</button><div id="cruz">⌖</div>
 <div class="stick" id="l"><i></i></div><div class="stick" id="r"><i></i></div></div>
 <canvas id="ruido" width="276" height="184" style="position:fixed;inset:0;width:100%;height:100%;display:none"></canvas>
-<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y destruí sus 14 tanques antes de quedarte sin drones (20).<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque para destruirlo.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Rifle: "Voxel Sniper Rifle" de aushtonk (sketchfab.com/aushtonk), CC BY 4.0. Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
+<div id="menu"><h1>DRON FPV: ÚLTIMA LÍNEA</h1><p id="msg">El enemigo avanza sobre la ciudad. Sos el operador de drones de la Base Aliada:<br>defendé la línea y frená las 3 oleadas (20 drones). Si un tanque llega al portón, perdés.<br>Izquierda: subir/bajar y giro (soltás y mantiene la altura). Derecha: inclinación.<br>ÁNGULO se nivela solo; ACRO es como un FPV real.<br>Chocá contra el tanque para destruirlo.</p><p>Cuidado con los francotiradores: moverte rápido te protege. Rojo: enemigo. Azul: aliado (no le pegues).</p><button id="go">DESPEGAR</button><small>Rifle: "Voxel Sniper Rifle" de aushtonk (sketchfab.com/aushtonk), CC BY 4.0. Modelos: "Tank (Roblox)" y "Tank 2 (Roblox)" de Marshal_UGC (sketchfab.com/Marshal_UGC), CC BY 4.0, adaptados.</small></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -413,8 +413,29 @@ function crearTanques(){
     const g=new T.Group();g.position.set(x,0,z);scene.add(g);g.add((ami?mAliado:mEnemigo).clone());
     const faro=new T.Mesh(cubo,new T.MeshBasicMaterial({color:ami?0x2080ff:0xff2020,transparent:true,opacity:.3,depthWrite:false}));faro.scale.set(.5,22,.5);faro.position.y=15;g.add(faro);
     g.userData={faro,z,ami,f:R(0,6),vivo:true};return g};
-  tanques=[...[[-60,-90],[60,-150],[-150,0],[120,-30],[0,-60],[-240,-180],[240,-90],[180,-270],[-90,-300],[0,-210],[330,-150],[-360,-240],[150,-390],[-210,-360]].map(lugar(false)),...[[-60,90],[60,100],[-150,105],[120,80],[0,75],[-240,90]].map(lugar(true))];
+  nuevoTanque=lugar(false);tanques=[[-60,90],[60,100],[-150,105],[120,80],[30,75],[-240,90]].map(lugar(true));
 }
+
+// Oleadas: los enemigos avanzan hacia la base
+let nuevoTanque,ola=0,relojOla=0,aviso2=0,caida=false;
+const OLEADAS=[4,5,6],CALLES=[-60,60,150,-150],META=498;
+const gano=()=>ola>=OLEADAS.length&&!tanques.some(t=>t.userData.vivo&&!t.userData.ami);
+function lanzarOla(){
+  for(let i=0;i<OLEADAS[ola];i++){const x=CALLES[(i+ola)%4],z=-240-i*30,t=nuevoTanque([x,z]);t.userData.ruta=[[x,300],[0,300],[0,META]];tanques.push(t)}
+  ola++;relojOla=110;aviso2=5;
+}
+function resta(t){let d=0,a=t.position;for(const [x,z] of t.userData.ruta){d+=Math.abs(x-a.x)+Math.abs(z-a.z);a={x,z}}return d}
+function avanzar(t,dt){
+  const r=t.userData.ruta,[x,z]=r[0],dx=x-t.position.x,dz=z-t.position.z,d=Math.hypot(dx,dz);
+  if(d<.5){if(r.length>1)r.shift();else caida=true;return}
+  const ux=dx/d,uz=dz/d;t.rotation.y=Math.atan2(ux,uz);
+  // se detiene a combatir o a esperar si hay un tanque adelante
+  const bloqueado=tanques.some(o=>{if(o===t||!o.userData.vivo)return false;const ax=o.position.x-t.position.x,az=o.position.z-t.position.z,frente=ax*ux+az*uz;
+    return frente>0&&frente<(o.userData.ami?30:12)&&Math.abs(ax*uz-az*ux)<5});
+  if(!bloqueado){const paso=Math.min(d,5.5*dt);t.position.x+=ux*paso;t.position.z+=uz*paso}
+}
+// caja de un tanque según hacia dónde mira
+function toca(t,p){const de=Math.abs(Math.sin(t.rotation.y))>.7;return Math.abs(p.x-t.position.x)<(de?4:2.5)&&Math.abs(p.z-t.position.z)<(de?2.5:4)}
 
 // Sonido
 let ac,osc,vol;
@@ -472,7 +493,7 @@ function impacto(p,pared){
 function moverObuses(dt){
   obuses=obuses.filter(m=>{const u=m.userData;u.v.y-=9*dt;
     for(let i=0;i<4;i++){m.position.addScaledVector(u.v,dt/4);
-      const pared=solido(m.position),blindado=tanques.find(t=>m.position.y<3.2&&Math.abs(m.position.x-t.position.x)<2.5&&Math.abs(m.position.z-t.position.z)<4);
+      const pared=solido(m.position),blindado=tanques.find(t=>m.position.y<3.2&&toca(t,m.position));
       if(blindado&&u.acierto&&blindado.userData.vivo&&blindado.userData.ami!==u.ami){blindado.userData.vivo=false;quemar(blindado)}
       if(pared||blindado||m.position.y<0){impacto(m.position,pared);scene.remove(m);return false}}
     m.lookAt(m.position.clone().add(u.v));
@@ -564,7 +585,7 @@ function nuevoDron(){const azoteas=techos.filter(t=>t.z>50&&t.z<280&&Math.abs(t.
   if(primero){pos.set(0,1.5,607);yaw=0;q.identity();primero=false}
   base.copy(pos);posado=true;gracia=0;vel.set(0,0,0);yaw=0;bat=200;const e=tanques.filter(t=>t.userData.vivo&&!t.userData.ami).sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
   if(e)yaw=Math.atan2(pos.x-e.position.x,pos.z-e.position.z);q.setFromEuler(eu.set(0,yaw,0));pit=rol=pic=0;ejes.l=[0,0];$('l').firstChild.style.translate='0';estado='vuelo'}
-function empezar(){primero=true;reiniciarTiradores();obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();nuevoDron();$('menu').style.display='none'}
+function empezar(){ola=0;relojOla=0;caida=false;primero=true;reiniciarTiradores();obuses.forEach(m=>scene.remove(m));obuses=[];amigo=false;audio();drones=20;crearTanques();lanzarOla();nuevoDron();$('menu').style.display='none'}
 function fin(t){estado='menu';vol.gain.value=0;$('menu').style.display='flex';$('msg').textContent=t;$('go').textContent='JUGAR DE NUEVO'}
 function detonar(){
   if(estado!='vuelo')return;
@@ -610,23 +631,32 @@ ren.setAnimationLoop(ahora=>{
     osc.frequency.value=110+vel.length()*7+Math.abs(sube)*40;vol.gain.value=.05;
     const choque=pos.y<.6||bat<=0||Math.abs(pos.x)>690||Math.abs(pos.z)>690
       ||solido(pos,.6)
-      ||tanques.some(t=>Math.abs(pos.x-t.position.x)<2.5&&Math.abs(pos.z-t.position.z)<4&&pos.y<3.4);
+      ||tanques.some(t=>pos.y<3.4&&toca(t,pos));
     if(choque&&!posado&&gracia<=0)detonar();
   }else if(estado=='boom'&&(espera-=dt)<0){
     if(amigo)fin('Fuego amigo: destruiste un tanque aliado. Misión fallida.');
-    else if(!tanques.some(t=>t.userData.vivo&&!t.userData.ami))fin(`¡Victoria! Te sobraron ${drones} drones.`);
+    else if(gano())fin(`¡Victoria! Te sobraron ${drones} drones.`);
     else if(!drones)fin('Sin drones. Misión fallida.');
     else nuevoDron();
   }
   cam.position.copy(pos);
   const seg=ahora/1000;
-  for(const t of tanques)if(t.userData.vivo){const u=t.userData,a=seg*.25+u.f;t.position.z=u.z+Math.sin(a)*14;t.rotation.y=Math.cos(a)<0?Math.PI:0;if(estado!='menu')combate(t,dt)}
+  for(const t of tanques)if(t.userData.vivo){const u=t.userData;
+    if(!u.ruta){const a=seg*.25+u.f;t.position.z=u.z+Math.sin(a)*14;t.rotation.y=Math.cos(a)<0?Math.PI:0}
+    else if(estado!='menu')avanzar(t,dt);
+    if(estado!='menu')combate(t,dt)}
+  if(estado!='menu'){
+    relojOla-=dt;aviso2-=dt;
+    if(!tanques.some(t=>t.userData.vivo&&!t.userData.ami))relojOla=Math.min(relojOla,8);
+    if(relojOla<=0&&ola<OLEADAS.length)lanzarOla();
+    if(caida){caida=false;fin('La base cayó: un tanque enemigo llegó al portón. Misión fallida.')}
+  }
   for(const b of bolas){const u=b.userData,f=(u.t+seg*.08)%1;b.position.set(u.x+f*8,f*30,u.z);b.scale.setScalar(.5+f*2)}
-  francotiradores(dt);moverObuses(dt);if(estado=='vuelo'&&!tanques.some(t=>t.userData.vivo&&!t.userData.ami))fin(`¡Victoria! Te sobraron ${drones} drones.`);for(const t of tanques)if(!t.userData.vivo)arder(t,dt,seg);
+  francotiradores(dt);moverObuses(dt);if(estado=='vuelo'&&gano())fin(`¡Victoria! Te sobraron ${drones} drones.`);for(const t of tanques)if(!t.userData.vivo)arder(t,dt,seg);
   chispas=chispas.filter(m=>{m.userData.y-=m.userData.g*dt;m.position.addScaledVector(m.userData,dt);m.scale.multiplyScalar(.96);if(m.scale.x>.05)return true;scene.remove(m)});
   if(estado!='menu'){
     const vivos=tanques.filter(t=>t.userData.vivo&&!t.userData.ami);
-    $('info').textContent=`DRONES ${drones}\nVEL ${vel.length()*3.6|0} km/h\nACEL ${(ejes.l[1]+1)*50|0}%\nBATERÍA ${Math.max(0,bat|0)}s\nALTURA ${pos.y|0} m\nTANQUES ${vivos.length}`;
+    $('info').textContent=`DRONES ${drones}\nVEL ${vel.length()*3.6|0} km/h\nACEL ${(ejes.l[1]+1)*50|0}%\nBATERÍA ${Math.max(0,bat|0)}s\nALTURA ${pos.y|0} m\nTANQUES ${vivos.length}\nOLEADA ${ola}/${OLEADAS.length}\nENEMIGO A ${vivos.length?Math.min(...vivos.map(resta))|0:'--'} m DE LA BASE`;
     const cerca=vivos.sort((a,b)=>a.position.distanceTo(pos)-b.position.distanceTo(pos))[0];
     if(cerca){const eco=cerca.userData.eco??cerca.position,dx=eco.x-pos.x,dz=eco.z-pos.z;
       let a=Math.atan2(-dx,-dz)-yaw;a=Math.atan2(Math.sin(a),Math.cos(a));
@@ -644,6 +674,7 @@ ren.setAnimationLoop(ahora=>{
   g.restore();g.fillStyle='#fff';g.fillRect(58,56,4,8);
   if(estado=='vuelo'&&(posado||alerta))$('nav').textContent+='\n'+(posado?'SUBÍ EL ACELERADOR PARA DESPEGAR':'⚠ FRANCOTIRADOR: ¡MOVETE! ⚠');
   $('nav').style.color=alerta?'#f44':'';
+  if(estado=='vuelo'&&aviso2>0)$('nav').textContent+=`\n¡OLEADA ${ola}! DEFENDÉ LA BASE`;
   $('ruido').style.display=estado=='boom'?'block':'none';if(estado=='boom')estatica();
   ren.render(scene,cam);
 });
